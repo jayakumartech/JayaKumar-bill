@@ -58,7 +58,7 @@ export default function HomePage() {
         <nav className="side-nav">
           {navGroups.map(group => <div className="nav-group" key={group.title}>
             <p className="nav-heading">{group.title}</p>
-            {group.items.map(item => <button key={item.label} onClick={() => { setActiveNav(item.label); setNotice(item.label === "Overview" ? "" : item.label + " is planned for an upcoming release."); setMenuOpen(false); }} className={`nav-link ${activeNav === item.label ? "selected" : ""}`}>
+            {group.items.map(item => <button key={item.label} onClick={() => { setActiveNav(item.label); if (item.label === "Products & inventory") { window.location.href = "/JayaKumar-bill/products/"; } else { setNotice(item.label === "Overview" ? "" : item.label + " is planned for an upcoming release."); } setMenuOpen(false); }} className={`nav-link ${activeNav === item.label ? "selected" : ""}`}>
               <item.icon size={18}/><span>{item.label}</span>{item.tag && <em>{item.tag}</em>}
             </button>)}
           </div>)}
