@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { ArrowLeft, Building2, CheckCircle2, LoaderCircle, Save, ShieldCheck } from "lucide-react";
 import { createLocalRecord, getRecordsForShop, saveRecord, type LocalRecord } from "@/lib/local-db";
 
