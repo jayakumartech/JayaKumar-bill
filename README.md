@@ -2,7 +2,7 @@
 
 A mobile-first, multi-business billing and management platform.
 
-## Current release: V0.1 — Dashboard preview
+## Current release: V0.2 — Local database foundation
 
 This first repository release establishes the Next.js website foundation and a responsive dashboard interface.
 
@@ -15,8 +15,14 @@ This first repository release establishes the Next.js website foundation and a r
 - Recent transaction preview (illustrative)
 - Initial language toggle control
 
+### Local-first data architecture
+- Native browser IndexedDB foundation in `src/lib/local-db.ts`.
+- Separate local stores for shops, products, customers, suppliers, invoices, invoice items, expenses, settings and audit logs.
+- Shop-scoped record queries and writes; no Supabase or cloud database connection.
+- This is a data-layer foundation only. The dashboard still displays illustrative sample figures.
+
 ### Not yet connected
-Authentication, database, tenant isolation, billing, inventory, GST calculations, payment verification, PDF generation and live reports are not implemented in this preview. Sample figures are not real business records.
+Google sign-in, Google Drive backup/restore, live billing, inventory screens, GST calculations, payment verification, PDF generation and live reports are not implemented yet. Sample figures are not real business records. Local data is stored in the current browser profile and is not automatically shared between devices.
 
 ## Development
 
