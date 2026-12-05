@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { ArrowLeft, Boxes, Plus, Save, Search, Trash2 } from "lucide-react";
 import { createLocalRecord, deleteRecord, getRecordsForShop, type LocalRecord, saveRecord } from "@/lib/local-db";
 
