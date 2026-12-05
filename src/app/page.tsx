@@ -57,7 +57,7 @@ export default function HomePage() {
           <div><strong>JayaKumar<span>Bill</span></strong><small>BUSINESS SUITE</small></div>
           <button className="icon-btn mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={19}/></button>
         </div>
-        <button className="workspace-switch" onClick={() => setNotice("Shop switcher will be available after account setup.")}>
+        <button className="workspace-switch" onClick={() => { window.location.href = "/setup"; }}>
           <div className="workspace-avatar">S</div><div className="workspace-copy"><strong>Your business</strong><small>Free workspace</small></div><ChevronDown size={16}/>
         </button>
         <nav className="side-nav">
