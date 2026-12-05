@@ -78,7 +78,7 @@ export default function SetupPage() {
 
   return (
     <main className="setup-page">
-      <div className="setup-top"><a href="/" className="setup-back"><ArrowLeft size={17}/> Back to dashboard</a><span><ShieldCheck size={15}/> Device-local setup</span></div>
+      <div className="setup-top"><a href="/JayaKumar-bill/" className="setup-back"><ArrowLeft size={17}/> Back to dashboard</a><span><ShieldCheck size={15}/> Device-local setup</span></div>
       <section className="setup-card">
         <div className="setup-icon"><Building2 size={24}/></div>
         <p className="setup-eyebrow">JAYAKUMAR BILL · FIRST STEP</p>
