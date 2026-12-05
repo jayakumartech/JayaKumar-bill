@@ -1,0 +1,76 @@
+-- JayaKumar Bill — manual RLS verification queries
+-- Run after 001_security_schema.sql and 002_seed_synthetic_data.sql.
+-- Replace the email in each set_config call only with the corresponding
+-- synthetic test user's Auth UUID. Find UUIDs in Authentication > Users.
+-- Execute each test block separately in the SQL editor.
+--
+-- Expected outcomes:
+-- T01 Alpha owner sees Alpha company only.
+-- T02 Alpha owner cannot see Beta company or Beta product.
+-- T03 Alpha stock manager sees Alpha company/product but only assigned branch.
+-- T04 Beta owner sees Beta company/product only.
+-- T05 Anonymous role sees no tenant rows.
+-- T06 Authenticated client cannot insert/update company membership or branches.
+-- T07 Authenticated client cannot delete products or insert audit events.
+--
+-- Company IDs:
+-- Alpha: 10000000-0000-4000-8000-000000000001
+-- Beta:  20000000-0000-4000-8000-000000000002
+-- Alpha Main Branch: 11000000-0000-4000-8000-000000000011
+-- Alpha Warehouse:  12000000-0000-4000-8000-000000000012
+-- Beta Main Branch: 21000000-0000-4000-8000-000000000021
+
+-- T01/T02 — set Alpha owner's real Auth UUID, then run:
+-- select set_config('request.jwt.claim.sub', '<ALPHA_OWNER_AUTH_UUID>', true);
+-- set local role authenticated;
+-- select id, name from public.companies order by name;
+-- Expected: exactly PoC Company Alpha.
+-- select sku, name from public.products order by sku;
+-- Expected: exactly ALPHA-001.
+
+-- T03 — set Alpha stock manager's real Auth UUID, then run:
+-- select set_config('request.jwt.claim.sub', '<ALPHA_STAFF_AUTH_UUID>', true);
+-- set local role authenticated;
+-- select id, name from public.branches order by name;
+-- Expected: Alpha Main Branch only. Alpha Warehouse is not assigned.
+
+-- T04 — set Beta owner's real Auth UUID, then run:
+-- select set_config('request.jwt.claim.sub', '<BETA_OWNER_AUTH_UUID>', true);
+-- set local role authenticated;
+-- select id, name from public.companies order by name;
+-- Expected: exactly PoC Company Beta.
+-- select sku, name from public.products order by sku;
+-- Expected: exactly BETA-001.
+
+-- T05 — anonymous role:
+-- reset role;
+-- set local role anon;
+-- select id, name from public.companies;
+-- Expected: permission denied or no rows, depending on API grants.
+-- select sku, name from public.products;
+-- Expected: permission denied or no rows.
+
+-- T06 — authenticated client writes must fail (run as authenticated test user):
+-- insert into public.company_memberships(company_id, user_id, role_code, status)
+-- values ('10000000-0000-4000-8000-000000000001',
+--         '<ANY_EXISTING_AUTH_USER_UUID>', 'owner', 'active');
+-- Expected: permission denied.
+-- insert into public.branches(company_id, branch_code, name)
+-- values ('10000000-0000-4000-8000-000000000001', 'FAKE', 'Fake Branch');
+-- Expected: permission denied.
+
+-- T07 — authenticated client destructive/audit writes must fail:
+-- delete from public.products
+-- where id = '11100000-0000-4000-8000-000000000001';
+-- Expected: permission denied.
+-- insert into public.audit_events(company_id, action_code, entity_type, outcome)
+-- values ('10000000-0000-4000-8000-000000000001', 'TEST', 'product', 'success');
+-- Expected: permission denied.
+
+-- Important:
+-- - Run each test in a fresh SQL editor session or transaction. SET LOCAL role
+--   and set_config(..., true) are transaction-scoped.
+-- - SQL editor's postgres role bypasses RLS; the tests are meaningful only when
+--   the role is switched to authenticated/anon and JWT subject is set.
+-- - Record actual result and screenshot before calling this PoC passed.
+-- - Do not run against production data.
