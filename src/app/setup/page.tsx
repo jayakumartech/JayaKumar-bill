@@ -85,7 +85,7 @@ export default function SetupPage() {
         <h1>Set up your business</h1>
         <p className="setup-intro">Add your shop details. This information is saved in this browser on this device, not in a cloud database.</p>
         {loading ? (
-          <div className="setup-loading"><LoaderCircle size={19}/> Checking this device's database…</div>
+          <div className="setup-loading"><LoaderCircle size={19}/> Checking this device&apos;s database…</div>
         ) : (
           <form onSubmit={handleSubmit} className="setup-form">
             <label>Business / shop name <input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Sri Devi Metals & Furniture" required maxLength={100}/></label>
