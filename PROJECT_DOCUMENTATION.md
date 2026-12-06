@@ -4003,3 +4003,35 @@ Each batch must include code, tests, and verification together. Do not call a ba
 - [ ] Production deployment and release approved.
 
 **Documentation phase: COMPLETE.** The unchecked items are implementation/release work, not missing documentation. Do not restart the documentation phase unless the product requirements materially change.
+
+
+---
+
+## Foundation Batch — Initial Repository Implementation (2026-12-06)
+
+**Status:** Initial foundation files committed. This is source-control work only; no database has been provisioned and no migration has been executed.
+
+### Added implementation files
+- `supabase/migrations/202612060001_phase1_core.sql` — one consolidated Phase 1 PostgreSQL/Supabase-candidate migration covering profiles, companies, registration requests, memberships, branches, branch access, permission catalogue, role permissions, product categories, units, products, audit events, idempotency records, indexes, composite tenant relationships, RLS, and conservative product write policies.
+- `tests/test_phase1_migration_static.py` — four static checks for expected tables, RLS coverage, client provisioning restrictions, and tenant-safe product relations.
+- `.github/workflows/foundation-checks.yml` — GitHub Actions workflow to run the static Python tests on pushes and pull requests to main.
+- `.env.example` — placeholder-only local environment variable names; contains no credentials.
+- `.gitignore` — excludes local secrets, Android signing keys, build output, and Python cache files.
+
+### Important implementation boundaries
+- This is a Supabase/PostgreSQL candidate migration because the backend provider is not finally approved.
+- The migration is not yet runtime-validated against a PostgreSQL/Supabase instance.
+- The static tests are committed but must pass in GitHub Actions before this batch can be called verified.
+- The old `supabase/poc/001-004` files are retained as historical PoC evidence. New Phase 1 testing should use the consolidated migration, not apply both sequences.
+- Registration approval, company/membership/branch provisioning, audit writes, and idempotency writes remain trusted-server responsibilities; no client grants are provided for these operations.
+- The migration deliberately does not create future sales, purchase, stock-ledger, payment, or accounting tables prematurely. Those belong to their respective implementation batches.
+- Do not execute this migration against a production or real-data project.
+
+### Next foundation work
+1. Check the GitHub Actions run and fix any static-test failures.
+2. Perform an independent PostgreSQL migration/security review and test on a disposable database.
+3. Build the backend API skeleton and environment-specific configuration.
+4. Build the Android and web/PWA client skeletons after the backend boundary is established.
+
+### Current completion statement
+The initial Phase 1 schema source, static test source, and CI workflow are committed. Runtime migration execution, RLS session tests, application code, and deployment remain incomplete.
