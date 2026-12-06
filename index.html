@@ -2,7 +2,7 @@
 <html lang="ta">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827"><meta name="description" content="JayaKumar Bill — billing and inventory management">
+<meta name="theme-color" content="#101827"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><meta name="description" content="JayaKumar Bill — billing and inventory management">
 <title>JayaKumar Bill</title><link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -37,5 +37,5 @@
 <section class="page" id="page-settings"><div class="section-head"><div><h2>அமைப்புகள்</h2><p>கடை விவரங்கள் மற்றும் தரவு மேலாண்மை.</p></div></div><div class="panel settings-panel"><label>கடை பெயர்</label><input id="storeName" placeholder="என் கடை"><label>மொபைல் எண்</label><input id="storePhone" placeholder="உங்கள் கடை மொபைல்"><label>முகவரி</label><textarea id="storeAddress" rows="3" placeholder="கடை முகவரி"></textarea><button class="primary" id="saveSettingsBtn">அமைப்புகளைச் சேமி</button><div class="divider"></div><button class="danger" id="clearDataBtn">இந்த சாதனத்தின் எல்லா தரவையும் அழி</button><p class="hint">அழித்த தரவை மீட்டெடுக்க முடியாது. முதலில் Backup எடுக்கவும்.</p></div></section>
 </main></div>
 <dialog id="itemDialog"><form method="dialog" id="itemForm"><div class="dialog-head"><h3 id="dialogTitle">புதிய பதிவு</h3><button class="icon-btn" value="cancel" aria-label="Close">×</button></div><div id="dialogFields"></div><div class="dialog-actions"><button class="secondary" value="cancel">ரத்து</button><button class="primary" id="dialogSave" value="default">சேமி</button></div></form></dialog>
-<div id="toast" role="status" aria-live="polite"></div><script src="assets/app.js"></script>
+<div id="toast" role="status" aria-live="polite"></div><script src="assets/app.js"></script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
 </body></html>

@@ -1,0 +1,21 @@
+{
+  "id": "/JayaKumar-bill/",
+  "name": "JayaKumar Bill",
+  "short_name": "JK Bill",
+  "description": "Tamil and English billing and inventory manager",
+  "lang": "ta",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f9",
+  "theme_color": "#101827",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
