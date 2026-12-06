@@ -28,7 +28,7 @@ def test_readiness_reports_unreachable_database(monkeypatch):
 
 
 def test_readiness_stays_closed_until_auth_is_implemented(monkeypatch):
-    monkeypatch.setattr(main, "settings", Settings(database_url="postgresql://test", auth_jwks_url="https://auth.example.test/.well-known/jwks.json"))
+    monkeypatch.setattr(main, "settings", Settings(database_url="postgresql://test", auth_jwks_url="https://auth.example.test/.well-known/jwks.json", auth_issuer="https://auth.example.test/", auth_audience="jayakumar-bill"))
     monkeypatch.setattr(main, "database_is_reachable", lambda: True)
     response = client.get("/health/ready")
     assert response.status_code == 503
