@@ -3562,3 +3562,444 @@ Retriable create commands accept Idempotency-Key. Same key + same request finger
 Complete only when migrations are committed/reviewed, a disposable database is created, migrations apply from empty state, synthetic seed succeeds, automated RLS/authorization/integrity tests pass, results are documented, and no secrets are committed.
 
 **Current status:** Plan only. No database project created, no migration executed, and no runtime test passed.
+
+
+---
+
+# Final Product & Engineering Specification — Documentation Completion Pack
+
+**Document status:** Consolidated baseline completed for the first full product scope.
+**Rule:** This master document is the sole living specification. Do not create more small planning documents. Amend this file when a requirement changes. Separate files are reserved for executable code, migrations, tests, build configuration, and release artifacts.
+**Important:** “Documentation complete” means the scope and engineering rules are specified. It does not mean software has been built, compliance certified, or runtime tests passed.
+
+## A. Product definition and release boundary
+
+JayaKumar Bill is a multi-company, multi-branch billing, inventory, and business-management platform for Indian small and medium businesses. The initial product is free to use; there is no initial subscription/paywall. Infrastructure and third-party services may still incur operating costs.
+
+### Supported clients
+- Android application: native Kotlin + Jetpack Compose is the preferred direction.
+- Web application: responsive web client.
+- PWA: installable web experience with offline-capable workflows.
+- All clients use one shared backend and one tenant-aware data model.
+- Mobile-only development is a project constraint. Build, test, signing, and deployment procedures must be executable from Android where technically possible; any unavoidable desktop-only step must be identified before it becomes a blocker.
+
+### Product principles
+- Production-oriented implementation; no fake data presented as live business data.
+- Offline-first for agreed workflows, with visible sync status.
+- Company and branch isolation enforced server-side and at the database.
+- Financial, stock, and audit events are traceable and corrected through reversal/adjustment, not silent overwrite.
+- Tamil and English are first-class languages.
+- No real customer/business data until security and recovery gates pass.
+
+### Initial rollout recommendation
+1. Build and test a secure backend foundation with synthetic tenants.
+2. Deliver the Android/web/PWA shared-auth and company onboarding slice.
+3. Deliver catalogue and branch foundation.
+4. Deliver inventory and purchase workflows.
+5. Deliver sales, billing, and payments.
+6. Deliver accounting, reporting, backup, and migration tools.
+7. Run a controlled pilot with explicit user consent and test evidence.
+8. Only then consider public release.
+
+No public production deployment is implied by this roadmap.
+
+## B. Complete functional module catalogue
+
+The following is the complete intended product scope. Each module is a planned capability; the status of implementation is tracked in the repository and must not be inferred from this specification.
+
+### B1. Company onboarding and settings
+- Sign up/sign in using Google or mobile OTP, subject to provider support and cost review.
+- Link login methods to one global user only after proving control of both methods.
+- Create a company, initial branch, optional GST registration, address, preferred language, time zone, and financial-year settings.
+- Registration can be pending approval or active according to the onboarding policy. The safe initial default is pending until the owner/approval workflow is implemented and tested.
+- Owner profile, company profile, branding, invoice defaults, tax settings, currency, financial year, and branch settings.
+- Company closure/suspension and ownership recovery must be controlled server-side and audited.
+
+### B2. Identity, team, and access
+- Roles: Owner, Admin, Manager, Accountant, Billing Staff, Stock Manager, plus custom roles in a later controlled phase.
+- Fine-grained permissions: view, create, edit, cancel, approve, export, print, manage settings, and manage users.
+- Role grants are company-scoped; branch access is separate.
+- Owner sees all branches in their company. Other roles see assigned branches only, unless a specific permission grants broader scope.
+- Owner/Admin must use mandatory second factor when the selected identity provider supports a secure implementation; recovery must not be weaker than sign-in.
+- Session/device list, remote logout/revoke, login history, failed-login throttling, and suspicious activity alerts.
+- Never merge Google/phone identities based only on matching email/phone strings.
+
+### B3. Dashboard and navigation
+- Role-aware dashboard and navigation.
+- Mobile bottom navigation; desktop/tablet sidebar.
+- Dashboard widgets are permission-filtered and branch-aware.
+- Core cards: today's sales, purchase, collections, expenses, outstanding receivables/payables, low stock, out-of-stock, pending approvals, sync errors, and daily summary.
+- Date range, branch selector, and company selector where the user has access.
+- Dashboard totals must reconcile to underlying posted transactions; drafts are not included in posted totals unless explicitly labelled.
+
+### B4. Product catalogue
+- Product name, product code, SKU, category, brand, image, description, HSN, tax category, barcode/QR, base unit, alternate units, conversion factors, purchase/selling/wholesale/retail price, and active/archive status.
+- Company-wide product identity; branch-specific availability and stock are separate.
+- Product-specific unit conversion where a universal conversion is invalid.
+- Decimal precision is configurable by unit/product; steel, cement, TMT, roofing sheets, pipes, hardware, furniture, and utensils may require different units.
+- Product changes must not rewrite historic invoice line snapshots.
+- Opening stock is a separate audited stock-opening transaction, not a product field edit.
+
+### B5. Inventory and warehouse
+- Multiple branches and a central warehouse.
+- Stock in/out, opening balance, adjustment, transfer request, approval, dispatch, receive confirmation, return, and stock movement history.
+- Branch-to-branch transfers have explicit states: draft/requested, approved, dispatched, partially received/received, rejected, cancelled.
+- Stock is reduced from source according to the approved dispatch event and added to destination only on accepted receipt; in-transit stock remains visible.
+- Stock movement ledger is authoritative; stock balance is a derived/current read model.
+- Negative stock is blocked by default. If a future business policy permits it, require explicit permission, warning, audit, and reconciliation.
+- Stock valuation method must be selected and reviewed before accounting integration; proposed initial method is weighted average, subject to accountant approval.
+- Batch/serial/expiry tracking is enabled only for product categories that require it.
+- No direct client edits to stock balance. Corrections use stock adjustment events with reason and permission.
+
+### B6. Purchase and receiving
+- Purchase requisition/order, supplier, expected delivery, goods receipt (GRN), supplier invoice, partial receipt, accepted/rejected quantities, purchase return, and supplier payment.
+- Stock increases only after verified receipt/GRN acceptance, not merely by saving a purchase order.
+- Supplier invoice and GRN are linked but remain distinct records.
+- Record supplier invoice number/date, tax breakdown, freight/other charges, discounts, payment terms, due date, and attachments.
+- Support partial/full payment and outstanding balance.
+- Duplicate supplier invoice detection should use supplier identity + supplier invoice reference + date/amount warning; never silently merge records.
+- Purchase price history and supplier price comparison.
+
+### B7. Sales and fulfilment
+- Quotation → Sales Order → Delivery Challan → Invoice/POS, with optional stages according to business settings.
+- Draft, pending approval, posted, partially paid, paid, cancelled, and returned/credited states must be distinct.
+- Invoice posting is a single server-authoritative transaction: validate stock/tax/prices, allocate invoice number, persist immutable line snapshots, record stock movement, create ledger/accounting entries as enabled, write audit event, and return the final result.
+- If any required posting step fails, roll back the transaction or leave a clearly recoverable pending operation; never show a success invoice when posting failed.
+- Sales return and credit note link to original invoice. Stock return and financial reversal are separate controlled events.
+- Customer sales history, branch reports, margin/profit reports, and exports.
+
+### B8. Invoice numbering, tax, and print
+- Suggested numbering: branch prefix + financial year + serial, e.g. `SDM/26-27/0001`; actual prefix and format are company-configurable.
+- Number allocation is server-authoritative and serialized. Never reuse a number after a posted/cancelled invoice.
+- Offline-created drafts use temporary local references only. They must not be represented as final legally numbered invoices until server allocation succeeds.
+- Invoice language per document: Tamil, English, or bilingual.
+- Formats: A4, A5, A6, 80mm, 58mm, and custom paper size.
+- Template designer: logo, company/branch details, GSTIN, headings, columns, font, size, alignment, colors, header/footer, signature, QR, tax/discount visibility, multiple templates, branch-specific templates, live preview, PDF and print.
+- Print compatibility, Tamil font rendering, Android print services, and thermal printers must be verified on actual devices before release.
+- GST calculations, HSN, place of supply, CGST/SGST/IGST, rounding, credit notes, and invoice format require review by a qualified Indian tax professional before claiming compliance. This product specification is not a tax/legal certification.
+
+### B9. Customer and supplier accounts
+- Customer/supplier identity is company-wide; branch transactions and ledgers are branch-scoped.
+- Customer profile: name, mobile, address, optional GSTIN, customer code, credit limit, notes, active status.
+- Supplier profile: name, mobile, address, optional GSTIN, supplier code, credit terms, notes, active status.
+- Statements, invoice/purchase history, receipts/payments, advances, outstanding, due dates, branch-wise balances, PDF/Excel export.
+- Opening balances may be imported only through a controlled migration with source evidence, approval, and audit.
+- Credit limit and overdue alerts are configurable; they do not automatically authorize credit sales.
+
+### B10. Payments and receipts
+- Methods: cash, UPI, bank transfer, card, cheque, credit/udhaar, split payment, and other configured methods.
+- Support full/partial payment, advance, allocation across documents, unallocated amount, receipt, refund, reversal, and payment history.
+- A payment record and its allocations must be transactionally consistent. Prevent over-allocation and duplicate posting.
+- UPI QR generation only initiates payment; it is not proof of receipt. Payment is marked confirmed only after authorized manual confirmation or verified payment-provider/bank callback.
+- Payment gateway/bank integration is optional and requires separate provider, fees, security, and reconciliation review.
+- Never store card PAN/CVV or banking authentication secrets.
+
+### B11. Accounting and finance
+- Double-entry accounting with chart of accounts, journal entries/lines, general ledger, trial balance, P&L, balance sheet, cash flow, cash book, bank book, day book, petty cash, receipt/payment/contra vouchers, and branch-level reporting.
+- Every posted journal must balance: total debit equals total credit.
+- Sales, purchases, payments, receipts, expenses, stock valuation, returns, and adjustments create accounting postings through controlled server-side posting rules.
+- Unique source references prevent duplicate journal creation.
+- Posted journals are immutable; corrections use reversal and replacement entries.
+- Financial periods can be locked; reopening requires elevated permission, reason, and audit.
+- Bank statement import, transaction matching, unmatched list, reconciliation, and reconciliation reports.
+- Chart of accounts and posting templates require review by a qualified accountant/CA before production use. Do not claim statutory/accounting certification.
+
+### B12. Expense management
+- Custom expense categories and optional custom fields.
+- Daily/weekly/monthly, recurring, branch-wise expenses.
+- Amount, date, vendor/payee, description, payment method, category, attachment/photo, approval state, creator, approver.
+- Budget versus actual, expense ledger, exports, audit history.
+- Approval thresholds configurable by company; creator cannot approve their own expense above configured threshold by default.
+
+### B13. Reports and analytics
+- Sales, purchase, inventory, stock movement, low stock, valuation, returns, customer/supplier outstanding, cash/bank, expenses, P&L, balance sheet, cash flow, branch comparison, top-selling products, growth, margins.
+- Filters: date range, branch, category, customer/supplier, payment method, status.
+- PDF, Excel, CSV, print.
+- Report totals must reconcile to source transactions and display whether drafts/unposted entries are excluded.
+- Exports require permission, tenant/branch filtering, audit event, and safe file access.
+
+### B14. Notifications
+- In-app and push notifications at initial release; WhatsApp delivery is a later integration subject to provider approval, consent, template rules, and charges.
+- Events: low stock, out of stock, payment due, customer outstanding, supplier payment due, new sales, purchase updates, approvals, sync errors, backup status, employee activity, daily summary.
+- Role/branch-aware recipients; no user receives data outside their access.
+- Daily business summary at 9 PM local time is a proposed default and must be configurable per company.
+- Delivery retries must be idempotent and failures visible to authorized administrators.
+
+### B15. Backup, restore, and data portability
+- User-facing Google Drive export/backup: daily automatic and manual, version history, secure access, restore workflow.
+- Google Drive backup is not a substitute for independent database backup and disaster recovery.
+- Backend must have provider-native/independent encrypted backups, retention, restore drills, and documented recovery objectives before real data.
+- Restore requires elevated approval, target confirmation, audit, and protection against overwriting newer live data.
+- Export/backup must respect tenant scope and permissions.
+- Retention period, encryption key ownership, and recovery time/point objectives must be set before production.
+
+### B16. Import and migration
+- Excel, CSV, and supported PDF extraction; migration from legacy billing software only where usable export/API is available.
+- Workflow: upload → preview → field mapping → validation → duplicate detection → dry run → approved import → result/error report.
+- Import must be idempotent or protected against duplicate replay.
+- Financial opening balances and stock opening balances require controlled migration records and reconciliation.
+- PDF extraction quality depends on source readability/layout; do not promise perfect extraction for arbitrary scanned PDFs.
+- Failed imports must not partially corrupt live ledgers; use staged import and atomic batches/rollback where possible.
+
+### B17. Language, accessibility, theme, and branding
+- Full Tamil and English UI; language selected per user.
+- Invoice language selected per invoice independently of UI language.
+- Light, Dark, Grey, and Custom theme; accent color, font size, display settings.
+- Premium Glassmorphism + professional ERP hybrid; prioritize legibility over decorative blur.
+- Responsive Android phone, tablet, and desktop.
+- Accessible contrast, scalable text, touch target sizing, keyboard navigation for web, and screen-reader labels.
+- Custom company branding with logo and approved print assets.
+
+## C. System architecture and technology baseline
+
+### C1. Architecture
+- Start with a modular monolith and PostgreSQL relational database; do not start with microservices.
+- Android: Kotlin, Jetpack Compose, Room local database, WorkManager for deferred sync.
+- Web/PWA: responsive frontend, service worker, IndexedDB for offline cache/outbox.
+- Backend: authenticated server-side API layer and transactional database operations. Supabase is a candidate for PoC; Neon is an alternative. Provider selection remains a separate cost/security decision.
+- Push: FCM candidate.
+- File storage: private object storage with signed, short-lived access; never public by default for invoices/backup attachments.
+- GitHub repository is source control only; GitHub Pages alone cannot run the required secure backend.
+
+### C2. Environment separation
+- Local/development, disposable test/staging, and production must be separate.
+- Separate credentials, database, storage buckets, OAuth redirect URLs, and push configuration.
+- No production secrets in GitHub, APK, web bundle, screenshots, or chat.
+- Client config may contain only public project URL and public/anon key where applicable; privileged service credentials stay server-side.
+- Use environment variables/secrets manager and rotate exposed credentials immediately.
+
+### C3. API conventions
+- Version under `/api/v1`.
+- JSON request/response envelope, stable error codes, request/correlation ID.
+- Authenticated identity resolved server-side.
+- Company/branch context validated on every operation.
+- Cursor pagination for changing/large collections.
+- Idempotency keys for retryable commands.
+- Optimistic concurrency/version field for editable catalogue/settings.
+- Sensitive commands are server-side transactional operations, not multiple client table writes.
+- No client direct writes to membership/role provisioning, audit, invoice posting, payment confirmation, stock ledger, or journal ledger.
+
+### C4. Offline synchronization
+- Local cache + durable outbox with client-generated operation UUID and idempotency key.
+- Sync states: queued, sending, accepted, applied, conflict, rejected, retry_wait.
+- Pull changes by server cursor; persist last successful cursor.
+- Retry with exponential backoff and jitter; pause when signed out or membership revoked.
+- Conflict handling: ordinary profile/catalogue edits may use optimistic concurrency and explicit conflict resolution; invoice, payment, stock movement, transfer, and journal commands are never last-write-wins.
+- Server is authoritative for final invoice number, payment confirmation, stock movement posting, and journal posting.
+- Device data must be encrypted where supported and removed on logout/revocation according to data-retention policy.
+- User sees last sync time, pending count, conflict/error state, and a manual retry action.
+
+## D. Canonical workflow and state rules
+
+### D1. Company registration
+`draft → submitted → pending_approval → active | rejected`
+- Only verified user identity may submit.
+- Pending/rejected request grants no active Owner access.
+- Approval creates/activates company, initial branch, Owner membership, and audit record in one trusted transaction.
+- Automatic activation is not enabled until the abuse-control and recovery workflow has been tested.
+
+### D2. Product lifecycle
+`active → archived`
+- Create/update requires permission and tenant validation.
+- Product identity fields are protected from cross-company reassignment.
+- Historical invoice descriptions/prices/tax are snapshots.
+- Stock is not changed by product edit.
+
+### D3. Purchase/GRN lifecycle
+`draft → submitted → approved → partially_received | received → invoiced → partially_paid | paid`
+- Exact transitions depend on company configuration.
+- Stock enters accepted inventory on GRN acceptance.
+- Supplier invoice payment and stock receipt remain distinct.
+
+### D4. Sales invoice lifecycle
+`draft → pending_approval (optional) → posted → partially_paid | paid`
+- Cancellation after posting creates an auditable cancellation/reversal workflow; invoice number is never reused.
+- Returns/credit notes reference original invoice.
+- No hard delete of posted invoice.
+
+### D5. Payment lifecycle
+`initiated → pending_confirmation → confirmed → allocated`
+- Other terminal states: failed, cancelled, reversed, refunded.
+- UPI intent/QR does not move payment to confirmed.
+- Confirmed payment correction requires reversal/refund with audit.
+
+### D6. Stock transfer lifecycle
+`draft → requested → approved → dispatched → partially_received | received`
+- Rejected/cancelled paths require reason and audit.
+- In-transit quantity is tracked separately.
+- Receipt mismatch creates discrepancy/adjustment workflow, not silent overwrite.
+
+### D7. Journal lifecycle
+`draft → pending_approval (optional) → posted → reversed`
+- Posted journal lines are immutable.
+- Posting requires balanced debit/credit and unique source reference.
+- Period lock blocks unauthorized backdated posting.
+
+## E. Cross-cutting data and security requirements
+
+1. Tenant-owned records carry company scope directly or through a constrained parent relation.
+2. Composite foreign keys prevent cross-company links.
+3. RLS is enabled on all tenant-owned tables where PostgreSQL supports it.
+4. Server authorization checks active membership, branch scope, and permission on every command.
+5. Deny by default; UI hiding is not security.
+6. Audit sensitive changes and denied security-sensitive actions.
+7. Audit log is append-only to normal app roles.
+8. No hard-delete of posted financial or stock events.
+9. All monetary arithmetic uses decimal-safe NUMERIC values.
+10. Store timestamps UTC; render in configured time zone.
+11. Rate-limit login, OTP, recovery, registration, export, and sensitive operations.
+12. Secure session storage on Android; secure HttpOnly SameSite cookies on web where architecture allows.
+13. No secrets or raw OTPs in logs.
+14. Private files require short-lived access URLs and tenant checks.
+15. Backups are encrypted and restore-tested.
+16. Personal/business data retention, account closure, and deletion must follow applicable law and be reviewed before launch.
+
+## F. Non-functional requirements and acceptance targets
+
+These are initial engineering targets to validate, not claims of current performance.
+
+| Area | Acceptance target |
+|---|---|
+| Tenant isolation | Automated positive and negative tests pass for every tenant-owned resource |
+| Authorization | Every API command checks membership, branch scope, and action permission server-side |
+| Financial correctness | Decimal arithmetic; balanced journals; no duplicate posting under retries |
+| Offline safety | Outbox survives app restart; retries do not duplicate financial/stock events |
+| Sync transparency | User can see pending, failed, and conflict states |
+| Reliability | Failed transaction never returns a false success state |
+| Performance | Common list/detail operations target p95 under 2 seconds on supported test network, measured before release |
+| Accessibility | Scalable text, readable contrast, labelled controls, usable touch targets |
+| Localization | Tamil and English strings, date/number/currency formatting verified |
+| Compatibility | Supported Android versions and current major mobile browsers defined and tested before release |
+| Backup | Restore drill passes before real customer data |
+| Observability | Correlation IDs, safe error logs, health checks, no secrets in logs |
+| Maintainability | Modular boundaries, code review, migrations, automated tests, reproducible build |
+
+## G. Complete QA and release test matrix
+
+### G1. Identity and access
+- Google and phone sign-in, verified linking, duplicate identity prevention.
+- OTP rate limits, expiry, replay prevention, recovery, session expiry, remote revoke.
+- Owner/Admin second-factor enforcement and recovery.
+- Role changes, suspended membership, removed branch assignment, custom permission denial.
+- IDOR tests with guessed IDs and cross-company/branch references.
+
+### G2. Company and branch
+- Registration validation, duplicate registration, approval/rejection, atomic rollback.
+- Owner membership is never client-self-assigned.
+- Branch code uniqueness and branch access filtering.
+- Multi-company user can switch company without leaking cached data across tenants.
+
+### G3. Product and inventory
+- SKU/code uniqueness, unit precision, conversion, price validation, archive.
+- Stock opening, adjustment, transfer, partial receipt, mismatch, concurrent sales.
+- Negative stock rule and stock valuation reconciliation.
+- No direct stock balance mutation through client API.
+
+### G4. Sales, purchase, and tax
+- Invoice number concurrency, financial-year boundary, branch prefix.
+- Draft vs posted totals, discount/tax rounding, Tamil print, thermal paper.
+- Partial/full payment, split payment, cancellation, return, credit note.
+- GRN partial receipt, supplier invoice matching, purchase return.
+- GST scenarios reviewed against accountant-approved expected results.
+
+### G5. Accounting and payments
+- Balanced journal enforcement, duplicate source posting, reversal, period lock.
+- Payment allocation bounds, duplicate webhook, UPI unconfirmed state, refund/reversal.
+- Trial balance and statements reconcile to ledger entries.
+- Bank import duplicate detection and reconciliation.
+
+### G6. Offline and resilience
+- Airplane mode, app termination, device restart, network loss mid-submit.
+- Duplicate sync request, delayed response, out-of-order updates.
+- Conflict handling for non-financial edits and hard rejection of unsafe financial conflicts.
+- Logout/revocation while offline and subsequent sync behavior.
+- Restore from backup and recovery of cursor/outbox state.
+
+### G7. Export, privacy, and operations
+- Export permission, branch filter, private download links, expiry.
+- Import dry-run, invalid rows, duplicate replay, rollback.
+- Backup encryption, retention, restore approval and audit.
+- Log redaction, dependency scan, secret scan, signed release build.
+
+**Release gate:** all critical/high security findings closed; core workflow tests pass; accountant/tax review completed for accounting/GST claims; Android device/print testing completed; backup restore passes; privacy and support processes documented.
+
+## H. Operating and distribution model
+
+- Initial product is free; do not add subscription gating without a later explicit product decision.
+- Android distribution may use Play Store and signed APK. Play Console registration and policy requirements may involve fees and must be verified at release time.
+- Web/PWA hosting and backend hosting are separate responsibilities.
+- Cost review must include database, hosting, storage, OTP/SMS, email, push, WhatsApp, backups, domain, monitoring, and app distribution.
+- Provider selection must compare actual current limits, data region, backup/restore, auth support, connection limits, offline API fit, and monthly cost.
+- No third-party provider should be described as free without checking current limits and pricing.
+
+## I. Explicit implementation decisions and safe defaults
+
+To prevent repeated planning loops, use these defaults unless a legal/accounting constraint or explicit user instruction requires a change:
+
+| Topic | Working default |
+|---|---|
+| Repository | One repository: `jayakumartech/JayaKumar-bill` |
+| Branch | `main` only |
+| Documentation | This single `PROJECT_DOCUMENTATION.md` file |
+| Architecture | Modular monolith first |
+| Database | PostgreSQL |
+| Backend provider | Supabase disposable PoC candidate; not yet production-approved |
+| Android | Kotlin + Jetpack Compose + Room + WorkManager |
+| Web/PWA | Responsive web + service worker + IndexedDB |
+| Tenant model | Shared database with strict RLS and server authorization for PoC |
+| Company activation | Pending approval until trusted approval flow is tested |
+| Owner | First verified registrant becomes proposed owner; active membership only after approved workflow |
+| Branch access | Owner all branches; others assigned branches only |
+| Product catalogue | Company-wide; stock branch/warehouse scoped separately |
+| Product write | Owner/Admin/Stock Manager baseline; Manager denied until explicit permission |
+| Stock negative | Block by default |
+| Stock valuation | Weighted average proposed; accountant sign-off before live posting |
+| Invoice number | Server-authoritative, branch + financial year sequence |
+| Offline invoice | Draft/local reference only until server allocates final number |
+| Financial records | Immutable after posting; reverse/correct, never hard-delete |
+| Payments | UPI QR is not proof; manual/provider-confirmed only |
+| Currency | INR initial company default, configurable |
+| Languages | Tamil + English |
+| Notifications | In-app + push first; WhatsApp later |
+| Backup | Independent backend backup + optional Google Drive user export |
+| Reports | Standard predefined reports first; custom builder deferred |
+| Custom roles | Deferred until system role permission model is tested |
+| Pricing | Free initial product; no paywall |
+| Release | No public production launch until all release gates pass |
+
+These defaults remove repeated design discussion. Only provider/cost, legal/tax/accounting validation, ownership recovery, retention/privacy, and actual production activation require explicit final approval before they can affect real data.
+
+## J. Development sequence after documentation
+
+Documentation is now considered complete enough to begin implementation. The next work should be delivered as coherent batches, not one tiny document at a time:
+
+1. **Foundation batch:** repository app skeleton, environment templates, database migrations, seed fixtures, CI checks, and automated security tests.
+2. **Identity batch:** authentication integration, secure account linking, company onboarding, Owner membership, branch access.
+3. **Catalogue batch:** categories, units, product create/list/update/archive, barcode fields, tests.
+4. **Inventory/purchase batch:** warehouses, stock ledger, GRN, purchase workflows, transfer workflow.
+5. **Sales/billing batch:** invoice drafts/posting, numbering, tax calculations, payments, printing.
+6. **Finance batch:** expenses, ledgers, double-entry posting, reports, reconciliation.
+7. **Offline and release batch:** sync conflict handling, backup/restore, QA, signing, pilot, launch readiness.
+
+Each batch must include code, tests, and verification together. Do not call a batch complete merely because its documentation or source files have been committed.
+
+## K. Final documentation completion checklist
+
+- [x] Product scope and platforms consolidated.
+- [x] Company, branch, identity, and role model specified.
+- [x] Billing, sales, purchase, inventory, payments, and party management specified.
+- [x] Accounting, expenses, reports, notifications, backup, import/export specified.
+- [x] UI, Tamil/English, themes, branding, responsive behavior specified.
+- [x] Architecture, API conventions, offline sync, and data integrity specified.
+- [x] Security, tenant isolation, audit, and privacy requirements specified.
+- [x] Database Phase 1 entity/relationship/RLS/index plan specified.
+- [x] Workflow states and transaction boundaries specified.
+- [x] QA, non-functional, and release acceptance gates specified.
+- [x] Working defaults and implementation sequence specified.
+- [ ] Application code implemented.
+- [ ] Database migrations executed in a disposable environment.
+- [ ] Automated tests executed and passed.
+- [ ] Production provider and operating costs approved.
+- [ ] Production deployment and release approved.
+
+**Documentation phase: COMPLETE.** The unchecked items are implementation/release work, not missing documentation. Do not restart the documentation phase unless the product requirements materially change.
