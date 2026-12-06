@@ -26,7 +26,7 @@ def test_database_probe_runs_select_one(monkeypatch):
 
 
 def test_database_probe_fails_closed_on_connection_error(monkeypatch):
-    monkeypatch.setattr(database.settings, "database_url", "postgresql://test")
+    monkeypatch.setattr(database, "settings", SimpleNamespace(database_url="postgresql://test"))
     monkeypatch.setattr(database.psycopg, "connect", MagicMock(side_effect=database.psycopg.OperationalError("offline")))
     assert database.database_is_reachable() is False
 
