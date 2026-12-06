@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management
+from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory
 from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
@@ -40,6 +40,20 @@ class BranchResponse(BaseModel):
     branch_code: str
     branch_name: str
     status: str
+
+
+class CompanyMemberItem(BaseModel):
+    membership_id: str
+    user_id: str
+    display_name: str | None
+    role: str
+    status: str
+    assigned_branch_ids: list[str]
+
+
+class CompanyMembersResponse(BaseModel):
+    company_id: str
+    members: list[CompanyMemberItem]
 
 
 class CompanyDecisionInput(BaseModel):
@@ -138,6 +152,28 @@ async def deactivate_company_branch(company_id: str, branch_id: str,
         branch_code=result.branch_code, branch_name=result.branch_name,
         status=result.status,
     )
+
+
+@app.get("/api/v1/companies/{company_id}/members",
+         response_model=CompanyMembersResponse, tags=["memberships"])
+async def list_company_members(company_id: str,
+                               claims: dict = Depends(require_authenticated_user)):
+    """List company memberships for Owner/Admin; roles and scope come from PostgreSQL."""
+    try:
+        members = member_directory.list_members(
+            company_id=company_id, issuer=claims["iss"], subject=claims["sub"],
+        )
+    except member_directory.MemberDirectoryNotConfigured:
+        raise HTTPException(status_code=503, detail="member_directory_database_not_configured") from None
+    except member_directory.MemberDirectoryDenied:
+        raise HTTPException(status_code=403, detail="owner_or_admin_required") from None
+    return CompanyMembersResponse(company_id=company_id, members=[
+        CompanyMemberItem(
+            membership_id=item.membership_id, user_id=item.user_id,
+            display_name=item.display_name, role=item.role, status=item.status,
+            assigned_branch_ids=list(item.assigned_branch_ids),
+        ) for item in members
+    ])
 
 
 @app.get("/api/v1/companies/{company_id}/access",
