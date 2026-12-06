@@ -1,8 +1,8 @@
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_registration, identity_provisioning
+from app import company_approval, company_registration, identity_provisioning
 from app.auth import require_authenticated_user
 from app.config import settings
 from app.database import database_is_reachable
@@ -11,8 +11,8 @@ from app.schemas.company import CompanyRegistrationInput
 
 app = FastAPI(
     title="JayaKumar Bill API",
-    version="0.4.0",
-    description="Backend foundation with verified OIDC identity and initial company onboarding endpoint. Business APIs remain restricted until approval and membership authorization are implemented.",
+    version="0.5.0",
+    description="Backend foundation with verified identity, company onboarding and audited platform-admin review primitives.",
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
 )
@@ -25,6 +25,23 @@ class CompanyRegistrationResponse(BaseModel):
     membership_id: str
     branch_id: str
     company_status: str
+
+
+class CompanyDecisionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    decision: str
+    reason: str | None = Field(default=None, max_length=1000)
+
+    @classmethod
+    def model_validate(cls, obj, *args, **kwargs):
+        return super().model_validate(obj, *args, **kwargs)
+
+
+class CompanyDecisionResponse(BaseModel):
+    company_id: str
+    previous_status: str
+    new_status: str
+    decision: str
 
 
 @app.get("/health/live", tags=["health"])
@@ -50,46 +67,51 @@ async def api_version() -> dict[str, str]:
 
 @app.get("/api/v1/me", tags=["identity"])
 async def current_user(claims: dict = Depends(require_authenticated_user)) -> dict[str, str]:
-    """Return verified identity claims only; this does not grant company access."""
     return {"subject": claims["sub"], "issuer": claims["iss"]}
 
 
-@app.post(
-    "/api/v1/companies/register",
-    response_model=CompanyRegistrationResponse,
-    status_code=status.HTTP_201_CREATED,
-    tags=["companies"],
-)
-async def register_company(
-    payload: CompanyRegistrationInput,
-    claims: dict = Depends(require_authenticated_user),
-):
-    """Provision verified identity, then create a pending company and first branch."""
+@app.post("/api/v1/companies/register", response_model=CompanyRegistrationResponse,
+          status_code=status.HTTP_201_CREATED, tags=["companies"])
+async def register_company(payload: CompanyRegistrationInput,
+                           claims: dict = Depends(require_authenticated_user)):
     try:
-        identity_provisioning.provision_verified_identity(
-            issuer=claims["iss"],
-            subject=claims["sub"],
-        )
-        result = company_registration.register_company(
-            payload,
-            issuer=claims["iss"],
-            subject=claims["sub"],
-        )
-    except (
-        identity_provisioning.IdentityProvisioningNotConfigured,
-        company_registration.RegistrationNotConfigured,
-    ):
+        identity_provisioning.provision_verified_identity(issuer=claims["iss"], subject=claims["sub"])
+        result = company_registration.register_company(payload, issuer=claims["iss"], subject=claims["sub"])
+    except (identity_provisioning.IdentityProvisioningNotConfigured,
+            company_registration.RegistrationNotConfigured):
         raise HTTPException(status_code=503, detail="registration_database_not_configured") from None
     except identity_provisioning.IdentityProvisioningConflict:
         raise HTTPException(status_code=409, detail="identity_provisioning_conflict") from None
     except company_registration.IdentityNotProvisioned:
-        # Defensive: if the trusted provisioning transaction did not persist,
-        # do not create a company or infer an internal user.
         raise HTTPException(status_code=409, detail="identity_not_provisioned") from None
-
     return CompanyRegistrationResponse(
-        company_id=result.company_id,
-        membership_id=result.membership_id,
-        branch_id=result.branch_id,
-        company_status=result.company_status,
+        company_id=result.company_id, membership_id=result.membership_id,
+        branch_id=result.branch_id, company_status=result.company_status,
+    )
+
+
+@app.post("/api/v1/platform/companies/{company_id}/decision",
+          response_model=CompanyDecisionResponse, tags=["platform-admin"])
+async def company_decision(company_id: str, payload: CompanyDecisionInput,
+                           claims: dict = Depends(require_authenticated_user)):
+    try:
+        result = company_approval.decide_company(
+            company_id, issuer=claims["iss"], subject=claims["sub"],
+            decision=payload.decision, reason=payload.reason,
+        )
+    except company_approval.ApprovalNotConfigured:
+        raise HTTPException(status_code=503, detail="approval_database_not_configured") from None
+    except company_approval.PlatformAdminRequired:
+        raise HTTPException(status_code=403, detail="platform_admin_required") from None
+    except company_approval.CompanyNotFound:
+        raise HTTPException(status_code=404, detail="company_not_found") from None
+    except company_approval.CompanyNotPending:
+        raise HTTPException(status_code=409, detail="company_not_pending") from None
+    except company_approval.SelfApprovalDenied:
+        raise HTTPException(status_code=403, detail="cannot_review_own_company") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return CompanyDecisionResponse(
+        company_id=result.company_id, previous_status=result.previous_status,
+        new_status=result.new_status, decision=result.decision,
     )

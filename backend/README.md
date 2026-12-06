@@ -11,18 +11,18 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-On Android, these commands may be run in a compatible Python environment, but the recommended workflow is GitHub Codespaces or another browser-based development environment if local package compilation is difficult.
+On Android, use a compatible Python environment or a browser-based development environment such as GitHub Codespaces.
 
 ## Endpoints
 - `GET /health/live`: process liveness only.
-- `GET /health/ready`: fails closed until database connectivity and the configured authentication boundary are ready. It currently remains HTTP 503; no production readiness is claimed.
+- `GET /health/ready`: intentionally remains HTTP 503 until all real dependency probes are implemented.
 - `GET /api/v1`: API foundation metadata.
-- `GET /api/v1/me`: returns only the subject and issuer from a cryptographically verified OIDC bearer token. It does not establish company membership, branch access, or a business role.
-- `POST /api/v1/companies/register`: requires a verified OIDC bearer token and a validated company/first-branch payload. It provisions the internal identity, then creates a pending company, active Owner membership, and first active branch. Returns identifiers and the pending status.
+- `GET /api/v1/me`: verified OIDC subject and issuer only.
+- `POST /api/v1/companies/register`: requires a verified OIDC bearer token; creates a pending company, active Owner membership, and first active branch.
+- `POST /api/v1/platform/companies/{company_id}/decision`: platform-admin-only approve/reject decision. Rejection requires a reason.
 
-## Company onboarding API
-Example request body:
-
+## Company onboarding
+Example request:
 ```json
 {
   "company_name": "Sri Devi Metals & Furniture",
@@ -31,28 +31,19 @@ Example request body:
   "first_branch_code": "MAIN"
 }
 ```
+The endpoint never accepts a user ID or role from the request. Identity issuer/subject come only from the verified bearer token. Identity provisioning and company creation currently run in separate database transactions; a failed company insert leaves the verified identity safely provisioned for retry. Registration returns `pending`, not permission to use billing.
 
-The endpoint never accepts a user ID or role from the request. Identity issuer/subject come only from the verified bearer token. The identity mapping and company creation currently run in separate database transactions: if company creation fails, the verified internal identity remains provisioned and can safely retry registration. A successful response means the company is pending review, not approved for billing or other business operations.
+## Platform company review
+Migration draft `002_platform_company_approval.sql` adds:
+- `platform_admins`: explicitly provisioned platform-level reviewers.
+- `company_approval_events`: append-only decision history with reviewer, decision, old/new status, reason and timestamp.
 
-## Trusted identity provisioning
-- `app/identity_provisioning.py` creates an internal `app_users` record and its `auth_identities` mapping from a cryptographically verified OIDC issuer/subject pair.
-- Repeated provisioning of the same active identity returns the same internal user. Disabled internal users and unique-identity conflicts fail closed.
-- This service must be called only by the trusted server-side authentication lifecycle after token verification. It must never accept arbitrary client-supplied issuer/subject values.
-- Profile claims are intentionally not copied into user records yet; verified email/profile synchronization needs a separate explicit policy.
+The decision service verifies the caller's identity mapping and active platform-admin row in the database. It locks the reviewer and company, accepts only a pending company, prevents a company Owner from reviewing their own company, changes status and writes the audit event in one transaction. Approve changes `pending` to `active`; reject changes `pending` to `suspended` and requires a reason. A second decision is rejected.
 
-## Company registration service
-- `app/company_registration.py` creates a pending company, active Owner membership, and first active branch in one database transaction.
-- An unmapped identity is rejected. Any insert failure rolls back the company/membership/branch transaction.
-- Approval and activation workflows are not implemented. Do not treat a pending company as approved for billing operations.
-- Automated tests use fake transactions/cursors and API dependency overrides. No live PostgreSQL integration test has run because no database provider is configured.
+**Important setup boundary:** migration 002 is a draft and has not been applied. Initial platform-admin grants must be performed by a trusted database operator or a future separate platform-security workflow; there is no public API to grant platform-admin access. Never seed an admin from client input. Approval events have no application edit/delete endpoint.
 
-## Authorization foundation
-- `app/authorization.py` defines the initial business roles, permissions, active-membership guard, and branch-scope guard.
-- The Owner has company-wide branch scope. Admin, Manager, Accountant, Billing Staff, and Stock Manager are limited to explicitly assigned branches.
-- These are authorization primitives only; they are not yet connected to a database membership lookup or business API. Never trust role or branch IDs supplied by a client or token claims.
+## Trusted identity
+`app/identity_provisioning.py` creates an internal user and identity mapping from verified OIDC issuer/subject claims. It is server-only and must never accept arbitrary client-supplied identity claims. Google login, OTP, account linking and 2FA are not yet configured.
 
-## Authentication boundary
-The identity endpoint requires server configuration for the OIDC JWKS URL, issuer, and audience. Tokens are verified using RS256 and required standard claims. No live identity provider is configured, and Google sign-in, mobile OTP, account linking, 2FA enrollment, and session management are not implemented.
-
-## Safety boundary
-No production database is configured. The migration is a draft and has not been applied. Company registration, membership provisioning, branch authorization, and business-data endpoints are not production-ready. No secrets belong in this repository.
+## Authorization and production status
+Role and branch authorization primitives exist, but business APIs do not yet load database memberships or enforce them. No production database/provider is configured; migrations 001 and 002 have not been applied. Tests use fake database cursors and API dependency overrides; no live PostgreSQL integration test has run. No production readiness or live registration is claimed. Do not commit secrets.
