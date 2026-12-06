@@ -4035,3 +4035,24 @@ Each batch must include code, tests, and verification together. Do not call a ba
 
 ### Current completion statement
 The initial Phase 1 schema source, static test source, and CI workflow are committed. Runtime migration execution, RLS session tests, application code, and deployment remain incomplete.
+
+
+---
+
+## Backend API Foundation — Initial Code Batch (2026-12-06)
+
+**Status:** A minimal FastAPI service skeleton and health endpoint tests have been committed. This is not yet a business API or production backend.
+
+### Added files
+- `backend/app/main.py` — API app with liveness, fail-closed readiness, and API version metadata endpoints.
+- `backend/app/config.py` — environment-based configuration; no secrets committed.
+- `backend/app/middleware.py` — bounded request ID propagation/generation.
+- `backend/tests/test_health.py` — endpoint tests for liveness, readiness, version, and request ID.
+- `backend/requirements.txt` — pinned initial Python dependencies.
+- `backend/README.md` — local run instructions and explicit safety boundaries.
+
+### Why business endpoints are not enabled yet
+The backend provider and runtime database are not provisioned or finally approved. Authentication token verification and dependency health probes must be implemented against the selected provider before enabling company, membership, branch, or product endpoints. This avoids creating insecure placeholder endpoints that appear functional but do not enforce tenant authorization.
+
+### Verification status
+The code and tests are committed, but no Python test run, dependency installation, live server run, database connection, or deployment has occurred in this environment. The readiness endpoint intentionally returns HTTP 503 until real dependency probes exist.
