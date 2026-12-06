@@ -2,12 +2,13 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.database import database_is_reachable
 from app.middleware import RequestContextMiddleware
 
 app = FastAPI(
     title="JayaKumar Bill API",
-    version="0.1.0",
-    description="Backend foundation. Business endpoints remain disabled until auth and database are configured.",
+    version="0.2.0",
+    description="Backend foundation with a bounded PostgreSQL readiness probe. Business endpoints remain disabled until authentication and tenant authorization are implemented.",
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
 )
@@ -23,22 +24,27 @@ async def liveness() -> dict[str, str]:
 
 @app.get("/health/ready", tags=["health"])
 async def readiness():
-    """Fail closed until required infrastructure is configured and checked."""
-    missing = []
+    """Report readiness only when PostgreSQL is reachable and auth is configured."""
     if not settings.database_url:
-        missing.append("DATABASE_URL")
-    if not settings.auth_jwks_url:
-        missing.append("AUTH_JWKS_URL")
-    if missing:
         return JSONResponse(
             status_code=503,
-            content={"status": "not_ready", "missing_configuration": missing},
+            content={"status": "not_ready", "reason": "database_not_configured"},
         )
-    # A configured URL is not proof that dependencies are reachable.
-    # Add bounded DB/JWKS probes when the provider is selected.
+    if not database_is_reachable():
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "reason": "database_unreachable"},
+        )
+    if not settings.auth_jwks_url:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "reason": "authentication_not_configured"},
+        )
+    # A configured JWKS URL is not proof of valid token verification.
+    # Readiness stays closed until the auth provider and verifier are implemented.
     return JSONResponse(
         status_code=503,
-        content={"status": "not_ready", "reason": "dependency_probes_not_implemented"},
+        content={"status": "not_ready", "reason": "authentication_probe_not_implemented"},
     )
 
 

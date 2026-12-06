@@ -1,8 +1,9 @@
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app import main
+from app.config import settings
 
-client = TestClient(app)
+client = TestClient(main.app)
 
 
 def test_liveness_is_ok():
@@ -11,10 +12,28 @@ def test_liveness_is_ok():
     assert response.json()["status"] == "ok"
 
 
-def test_readiness_fails_closed_without_infrastructure():
+def test_readiness_fails_closed_without_database(monkeypatch):
+    monkeypatch.setattr(settings, "database_url", "")
     response = client.get("/health/ready")
     assert response.status_code == 503
-    assert response.json()["status"] == "not_ready"
+    assert response.json()["reason"] == "database_not_configured"
+
+
+def test_readiness_reports_unreachable_database(monkeypatch):
+    monkeypatch.setattr(settings, "database_url", "postgresql://invalid")
+    monkeypatch.setattr(main, "database_is_reachable", lambda: False)
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["reason"] == "database_unreachable"
+
+
+def test_readiness_stays_closed_until_auth_is_implemented(monkeypatch):
+    monkeypatch.setattr(settings, "database_url", "postgresql://test")
+    monkeypatch.setattr(settings, "auth_jwks_url", "https://auth.example.test/.well-known/jwks.json")
+    monkeypatch.setattr(main, "database_is_reachable", lambda: True)
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["reason"] == "authentication_probe_not_implemented"
 
 
 def test_api_version_endpoint():
