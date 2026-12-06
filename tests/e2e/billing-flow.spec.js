@@ -26,7 +26,8 @@ test('store can add product, customer, create invoice and reduce stock', async (
 
   await page.locator('[data-page="billing"]').click();
   await page.locator('#billCustomer').selectOption({ label: 'Test Customer' });
-  await page.locator('#billProduct').selectOption({ label: /Steel Cup/ });
+  const steelCupId = await page.locator('#billProduct option').filter({ hasText: 'Steel Cup' }).getAttribute('value');
+  await page.locator('#billProduct').selectOption(steelCupId);
   await page.locator('#billQty').fill('2');
   await page.locator('#addLineBtn').click();
   await expect(page.locator('#billGrand')).toContainText('₹240.00');
@@ -48,7 +49,8 @@ test('discount cannot exceed subtotal and insufficient stock is blocked', async 
   await page.locator('#dialogSave').click();
 
   await page.locator('[data-page="billing"]').click();
-  await page.locator('#billProduct').selectOption({ label: /Test Item/ });
+  const testItemId = await page.locator('#billProduct option').filter({ hasText: 'Test Item' }).getAttribute('value');
+  await page.locator('#billProduct').selectOption(testItemId);
   await page.locator('#billQty').fill('2');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#addLineBtn').click();
