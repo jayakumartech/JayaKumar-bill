@@ -15,8 +15,12 @@ On Android, these commands may be run in a compatible Python environment, but th
 
 ## Endpoints
 - `GET /health/live`: process liveness only.
-- `GET /health/ready`: deliberately returns 503 until infrastructure probes are implemented.
+- `GET /health/ready`: fails closed until database connectivity and the configured authentication boundary are ready. It currently remains HTTP 503; no production readiness is claimed.
 - `GET /api/v1`: API foundation metadata.
+- `GET /api/v1/me`: returns only the subject and issuer from a cryptographically verified OIDC bearer token. It does not establish company membership, branch access, or a business role.
+
+## Authentication boundary
+The current identity endpoint requires server configuration for the OIDC JWKS URL, issuer, and audience. Tokens are verified using RS256 and required standard claims. No live identity provider is configured in this repository, and this code does not yet implement Google sign-in, mobile OTP, account linking, 2FA enrollment, or session management.
 
 ## Safety boundary
-No authentication, database writes, company registration, or product endpoints are enabled yet. Do not treat this skeleton as production-ready. The provider and database connection strategy must be selected before adding protected business endpoints. No secrets belong in this repository.
+Company registration, membership provisioning, branch authorization, and business-data endpoints remain disabled. A verified identity is not authorization to access a company. Do not treat this foundation as a production-ready billing service. No secrets belong in this repository.
