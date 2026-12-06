@@ -48,6 +48,10 @@ The decision service verifies the caller's identity mapping and active platform-
 ## Authorization and production status
 Role and branch authorization primitives exist, but business APIs do not yet load database memberships or enforce them. No production database/provider is configured; migrations 001 and 002 have not been applied. Tests use fake database cursors and API dependency overrides; no live PostgreSQL integration test has run. No production readiness or live registration is claimed. Do not commit secrets.
 
+
+### Company access endpoint
+GET /api/v1/companies/{company_id}/access requires a verified bearer token and an active database membership. It returns only the caller's resolved role, permission names, and branch scope. Owner receives company_wide; other roles receive only active assigned branch IDs. The endpoint rejects missing membership and insufficient permission. The client cannot submit a role, permission set, or branch list. This is an access-context endpoint, not yet a complete branch-data API.
+
 ### Database-backed tenant authorization
 `app/db_authorization.py` resolves a user's active company membership using only the verified OIDC issuer/subject and the requested company identifier. It checks active user, membership and company records, rejects unknown or inconsistent roles, and loads only active assigned branches. The returned `AccessContext` is trusted server-side data for use with `authorization.py`; never construct it from request fields or token role claims.
 

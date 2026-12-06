@@ -2,7 +2,8 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning
+from app import company_approval, company_registration, identity_provisioning, db_authorization
+from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
 from app.database import database_is_reachable
@@ -11,7 +12,7 @@ from app.schemas.company import CompanyRegistrationInput
 
 app = FastAPI(
     title="JayaKumar Bill API",
-    version="0.5.0",
+    version="0.6.0",
     description="Backend foundation with verified identity, company onboarding and audited platform-admin review primitives.",
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
@@ -32,9 +33,13 @@ class CompanyDecisionInput(BaseModel):
     decision: str
     reason: str | None = Field(default=None, max_length=1000)
 
-    @classmethod
-    def model_validate(cls, obj, *args, **kwargs):
-        return super().model_validate(obj, *args, **kwargs)
+
+class CompanyAccessResponse(BaseModel):
+    company_id: str
+    role: str
+    branch_scope: str
+    assigned_branch_ids: list[str]
+    permissions: list[str]
 
 
 class CompanyDecisionResponse(BaseModel):
@@ -68,6 +73,34 @@ async def api_version() -> dict[str, str]:
 @app.get("/api/v1/me", tags=["identity"])
 async def current_user(claims: dict = Depends(require_authenticated_user)) -> dict[str, str]:
     return {"subject": claims["sub"], "issuer": claims["iss"]}
+
+
+
+@app.get("/api/v1/companies/{company_id}/access",
+         response_model=CompanyAccessResponse, tags=["authorization"])
+async def company_access(company_id: str,
+                         claims: dict = Depends(require_authenticated_user)):
+    """Return the caller's own server-resolved access scope."""
+    try:
+        loaded = db_authorization.load_access_context(
+            issuer=claims["iss"], subject=claims["sub"], company_id=company_id,
+        )
+        require_permission(loaded.context, Permission.BRANCH_READ)
+    except db_authorization.AccessContextNotConfigured:
+        raise HTTPException(status_code=503, detail="authorization_database_not_configured") from None
+    except db_authorization.AccessContextNotFound:
+        raise HTTPException(status_code=403, detail="active_company_membership_required") from None
+    except AuthorizationDenied:
+        raise HTTPException(status_code=403, detail="branch_read_permission_required") from None
+
+    is_owner = loaded.context.role is BusinessRole.OWNER
+    return CompanyAccessResponse(
+        company_id=loaded.context.company_id,
+        role=loaded.context.role.value,
+        branch_scope="company_wide" if is_owner else "assigned_branches",
+        assigned_branch_ids=list(loaded.active_branch_ids),
+        permissions=sorted(permission.value for permission in ROLE_PERMISSIONS[loaded.context.role]),
+    )
 
 
 @app.post("/api/v1/companies/register", response_model=CompanyRegistrationResponse,
