@@ -1,10 +1,11 @@
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from app import database
 
 
 def test_database_probe_fails_without_database_url(monkeypatch):
-    monkeypatch.setattr(database.settings, "database_url", "")
+    monkeypatch.setattr(database, "settings", SimpleNamespace(database_url=""))
     assert database.database_is_reachable() is False
 
 
@@ -16,7 +17,7 @@ def test_database_probe_runs_select_one(monkeypatch):
     connection_context = MagicMock()
     connection_context.__enter__.return_value = connection
     connect = MagicMock(return_value=connection_context)
-    monkeypatch.setattr(database.settings, "database_url", "postgresql://test")
+    monkeypatch.setattr(database, "settings", SimpleNamespace(database_url="postgresql://test"))
     monkeypatch.setattr(database.psycopg, "connect", connect)
 
     assert database.database_is_reachable() is True
