@@ -51,7 +51,7 @@ def connector(connection):
 @pytest.mark.parametrize(("decision", "new_status"), [("approve", "active"), ("reject", "suspended")])
 def test_admin_decision_updates_pending_company_and_writes_audit_atomically(monkeypatch, decision, new_status):
     connection = FakeConnection([
-        ("admin-user",), ("pending",), (False,), ("company-approval-event",),
+        ("admin-user",), ("pending",), (False,), ("company-1",), ("company-approval-event",),
     ])
     monkeypatch.setattr(service, "settings", SimpleNamespace(database_url="postgresql://test"))
 
@@ -67,6 +67,9 @@ def test_admin_decision_updates_pending_company_and_writes_audit_atomically(monk
     assert result.decision == decision
     assert connection.committed is True
     assert len(connection.cursor_instance.calls) == 5
+    update_call = connection.cursor_instance.calls[3]
+    assert "UPDATE companies" in update_call[0]
+    assert update_call[1] == (new_status, "company-1")
     audit_call = connection.cursor_instance.calls[-1]
     assert "INSERT INTO company_approval_events" in audit_call[0]
     assert audit_call[1][2:5] == (decision, "pending", new_status)
