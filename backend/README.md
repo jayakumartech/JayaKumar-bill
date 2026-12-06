@@ -47,3 +47,8 @@ The decision service verifies the caller's identity mapping and active platform-
 
 ## Authorization and production status
 Role and branch authorization primitives exist, but business APIs do not yet load database memberships or enforce them. No production database/provider is configured; migrations 001 and 002 have not been applied. Tests use fake database cursors and API dependency overrides; no live PostgreSQL integration test has run. No production readiness or live registration is claimed. Do not commit secrets.
+
+### Database-backed tenant authorization
+`app/db_authorization.py` resolves a user's active company membership using only the verified OIDC issuer/subject and the requested company identifier. It checks active user, membership and company records, rejects unknown or inconsistent roles, and loads only active assigned branches. The returned `AccessContext` is trusted server-side data for use with `authorization.py`; never construct it from request fields or token role claims.
+
+Owner branch scope is company-wide. Other roles receive only their active branch assignments. This loader is currently a tested service primitive and is not yet wired into billing or inventory endpoints. It requires migration 001 to be applied to a configured PostgreSQL database; no production database or live integration test exists.
