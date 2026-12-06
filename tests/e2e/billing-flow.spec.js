@@ -7,6 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('store can add product, customer, create invoice and reduce stock', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
   await page.locator('#addProductBtn').click();
   await page.locator('#f_name').fill('Steel Cup');
   await page.locator('#f_sku').fill('SC-001');
@@ -18,6 +19,7 @@ test('store can add product, customer, create invoice and reduce stock', async (
   await expect(page.locator('#productsTable')).toContainText('Steel Cup');
   await expect(page.locator('#productsTable')).toContainText('₹120.00');
 
+  await page.locator('[data-page="customers"]').click();
   await page.locator('#addCustomerBtn').click();
   await page.locator('#f_name').fill('Test Customer');
   await page.locator('#f_phone').fill('9876543210');
@@ -41,6 +43,7 @@ test('store can add product, customer, create invoice and reduce stock', async (
 });
 
 test('discount cannot exceed subtotal and insufficient stock is blocked', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
   await page.locator('#addProductBtn').click();
   await page.locator('#f_name').fill('Test Item');
   await page.locator('#f_price').fill('50');
@@ -54,5 +57,5 @@ test('discount cannot exceed subtotal and insufficient stock is blocked', async 
   await page.locator('#billQty').fill('2');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#addLineBtn').click();
-  await expect(page.locator('#billLines')).toContainText('பொருட்களைச் சேர்க்கவும்');
+  await expect(page.locator('#toast')).toContainText('இருப்பில் போதுமான அளவு இல்லை');
 });
