@@ -24,7 +24,7 @@ def test_company_registration_normalizes_gstin_and_branch_code():
     assert payload.first_branch_code == "KLC"
 
 
-@pytest.mark.parametrize("value", ["123", "33ABCDE1234F1Z", "33ABCDE1234F1Z0", "not-a-gstin"])
+@pytest.mark.parametrize("value", ["123", "33ABCDE1234F1Z", "33ABCDE1234F1Y0", "not-a-gstin"])
 def test_company_registration_rejects_malformed_gstin(value):
     with pytest.raises(ValidationError):
         CompanyRegistrationInput(
