@@ -32,7 +32,7 @@ def test_readiness_stays_closed_until_auth_is_implemented(monkeypatch):
     monkeypatch.setattr(main, "database_is_reachable", lambda: True)
     response = client.get("/health/ready")
     assert response.status_code == 503
-    assert response.json()["reason"] == "authentication_probe_not_implemented"
+    assert response.json()["reason"] == "dependency_probe_not_implemented"
 
 
 def test_api_version_endpoint():
