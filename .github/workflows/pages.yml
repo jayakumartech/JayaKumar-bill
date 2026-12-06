@@ -5,6 +5,8 @@ on:
     paths:
       - 'index.html'
       - 'assets/**'
+      - 'manifest.webmanifest'
+      - 'sw.js'
       - 'tests/**'
       - 'package.json'
       - 'playwright.config.js'
