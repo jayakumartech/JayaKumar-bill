@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app import main
-from app.config import settings
+from app.config import Settings
 
 client = TestClient(main.app)
 
@@ -13,14 +13,14 @@ def test_liveness_is_ok():
 
 
 def test_readiness_fails_closed_without_database(monkeypatch):
-    monkeypatch.setattr(settings, "database_url", "")
+    monkeypatch.setattr(main, "settings", Settings(database_url=""))
     response = client.get("/health/ready")
     assert response.status_code == 503
     assert response.json()["reason"] == "database_not_configured"
 
 
 def test_readiness_reports_unreachable_database(monkeypatch):
-    monkeypatch.setattr(settings, "database_url", "postgresql://invalid")
+    monkeypatch.setattr(main, "settings", Settings(database_url="postgresql://invalid"))
     monkeypatch.setattr(main, "database_is_reachable", lambda: False)
     response = client.get("/health/ready")
     assert response.status_code == 503
@@ -28,8 +28,7 @@ def test_readiness_reports_unreachable_database(monkeypatch):
 
 
 def test_readiness_stays_closed_until_auth_is_implemented(monkeypatch):
-    monkeypatch.setattr(settings, "database_url", "postgresql://test")
-    monkeypatch.setattr(settings, "auth_jwks_url", "https://auth.example.test/.well-known/jwks.json")
+    monkeypatch.setattr(main, "settings", Settings(database_url="postgresql://test", auth_jwks_url="https://auth.example.test/.well-known/jwks.json"))
     monkeypatch.setattr(main, "database_is_reachable", lambda: True)
     response = client.get("/health/ready")
     assert response.status_code == 503
