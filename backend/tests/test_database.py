@@ -38,6 +38,6 @@ def test_database_probe_fails_closed_on_unexpected_result(monkeypatch):
     connection.cursor.return_value.__enter__.return_value = cursor
     connection_context = MagicMock()
     connection_context.__enter__.return_value = connection
-    monkeypatch.setattr(database.settings, "database_url", "postgresql://test")
+    monkeypatch.setattr(database, "settings", SimpleNamespace(database_url="postgresql://test"))
     monkeypatch.setattr(database.psycopg, "connect", MagicMock(return_value=connection_context))
     assert database.database_is_reachable() is False
