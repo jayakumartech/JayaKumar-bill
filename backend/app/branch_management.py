@@ -47,7 +47,7 @@ def _actor(cursor, issuer: str, subject: str, company_id: str):
         WHERE ai.issuer = %s AND ai.subject = %s
           AND c.id = %s AND c.status = 'active'
           AND u.status = 'active' AND cm.status = 'active'
-        FOR UPDATE OF u, cm
+        FOR UPDATE OF u, cm, c
         """,
         (issuer, subject, company_id),
     )

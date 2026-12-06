@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning, db_authorization
+from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management
 from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
@@ -12,7 +12,7 @@ from app.schemas.company import CompanyRegistrationInput
 
 app = FastAPI(
     title="JayaKumar Bill API",
-    version="0.6.0",
+    version="0.7.0",
     description="Backend foundation with verified identity, company onboarding and audited platform-admin review primitives.",
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
@@ -26,6 +26,20 @@ class CompanyRegistrationResponse(BaseModel):
     membership_id: str
     branch_id: str
     company_status: str
+
+
+class BranchCreateInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    branch_code: str = Field(min_length=1, max_length=40)
+    branch_name: str = Field(min_length=1, max_length=160)
+
+
+class BranchResponse(BaseModel):
+    branch_id: str
+    company_id: str
+    branch_code: str
+    branch_name: str
+    status: str
 
 
 class CompanyDecisionInput(BaseModel):
@@ -74,6 +88,56 @@ async def api_version() -> dict[str, str]:
 async def current_user(claims: dict = Depends(require_authenticated_user)) -> dict[str, str]:
     return {"subject": claims["sub"], "issuer": claims["iss"]}
 
+
+
+
+@app.post("/api/v1/companies/{company_id}/branches",
+          response_model=BranchResponse, status_code=status.HTTP_201_CREATED,
+          tags=["branches"])
+async def create_company_branch(company_id: str, payload: BranchCreateInput,
+                                claims: dict = Depends(require_authenticated_user)):
+    try:
+        result = branch_management.create_branch(
+            company_id=company_id, issuer=claims["iss"], subject=claims["sub"],
+            branch_code=payload.branch_code, branch_name=payload.branch_name,
+        )
+    except branch_management.BranchManagementNotConfigured:
+        raise HTTPException(status_code=503, detail="branch_database_not_configured") from None
+    except branch_management.BranchManagementDenied:
+        raise HTTPException(status_code=403, detail="owner_or_admin_required") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return BranchResponse(
+        branch_id=result.branch_id, company_id=result.company_id,
+        branch_code=result.branch_code, branch_name=result.branch_name,
+        status=result.status,
+    )
+
+
+@app.post("/api/v1/companies/{company_id}/branches/{branch_id}/deactivate",
+          response_model=BranchResponse, tags=["branches"])
+async def deactivate_company_branch(company_id: str, branch_id: str,
+                                    claims: dict = Depends(require_authenticated_user)):
+    try:
+        result = branch_management.deactivate_branch(
+            company_id=company_id, branch_id=branch_id,
+            issuer=claims["iss"], subject=claims["sub"],
+        )
+    except branch_management.BranchManagementNotConfigured:
+        raise HTTPException(status_code=503, detail="branch_database_not_configured") from None
+    except branch_management.BranchManagementDenied:
+        raise HTTPException(status_code=403, detail="owner_or_admin_required") from None
+    except branch_management.BranchNotFound:
+        raise HTTPException(status_code=404, detail="branch_not_found") from None
+    except branch_management.BranchAlreadyInactive:
+        raise HTTPException(status_code=409, detail="branch_not_active") from None
+    except branch_management.LastActiveBranch:
+        raise HTTPException(status_code=409, detail="cannot_deactivate_last_active_branch") from None
+    return BranchResponse(
+        branch_id=result.branch_id, company_id=result.company_id,
+        branch_code=result.branch_code, branch_name=result.branch_name,
+        status=result.status,
+    )
 
 
 @app.get("/api/v1/companies/{company_id}/access",

@@ -56,3 +56,9 @@ GET /api/v1/companies/{company_id}/access requires a verified bearer token and a
 `app/db_authorization.py` resolves a user's active company membership using only the verified OIDC issuer/subject and the requested company identifier. It checks active user, membership and company records, rejects unknown or inconsistent roles, and loads only active assigned branches. The returned `AccessContext` is trusted server-side data for use with `authorization.py`; never construct it from request fields or token role claims.
 
 Owner branch scope is company-wide. Other roles receive only their active branch assignments. This loader is currently a tested service primitive and is not yet wired into billing or inventory endpoints. It requires migration 001 to be applied to a configured PostgreSQL database; no production database or live integration test exists.
+
+### Branch lifecycle API
+- `POST /api/v1/companies/{company_id}/branches`: creates an active branch. Only an active company Owner or Admin can perform this action; role and identity are resolved from the verified token and database membership, never request fields.
+- `POST /api/v1/companies/{company_id}/branches/{branch_id}/deactivate`: deactivates a branch; the last active branch cannot be deactivated.
+
+Migration draft `003_branch_management.sql` adds branch lifecycle audit events. Creation/deactivation and audit insertion run in one database transaction. Company row locking serializes lifecycle actions to protect the last-active-branch rule. These endpoints require migrations 001–003 and a configured PostgreSQL database; no live database integration has been performed.
