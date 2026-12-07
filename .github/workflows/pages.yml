@@ -8,7 +8,9 @@ on:
       - 'manifest.webmanifest'
       - 'sw.js'
       - 'tests/**'
+      - 'scripts/**'
       - 'package.json'
+      - 'package-lock.json'
       - 'playwright.config.js'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -27,19 +29,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install browser test tools
         run: |
-          npm install
+          npm ci
           npx playwright install --with-deps chromium
-      - name: Validate website JavaScript
-        run: node --check assets/storage.js
+      - name: Validate JavaScript
+        run: |
+          node --check assets/storage.js
           node --check assets/app.js
           node --check tests/e2e/storage.spec.js
+          node --check tests/e2e/billing-flow.spec.js
+          node --check playwright.config.js
       - name: Run real browser tests
         run: npm run test:e2e
+      - name: Build clean static website
+        run: bash scripts/build-site.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
   deploy:
     environment:
       name: github-pages
