@@ -155,6 +155,11 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
                 VALUES (%s, %s, 'owner', 'active')
                 ON CONFLICT (company_id, user_id) DO NOTHING
             """, (company_id, owner_id))
+            cur.execute("""
+                SELECT id FROM company_memberships
+                WHERE company_id=%s AND user_id=%s
+            """, (company_id, owner_id))
+            owner_membership_id = cur.fetchone()[0]
 
             cur.execute("""
                 INSERT INTO app_users (display_name, email)
@@ -238,7 +243,7 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
 
     with pytest.raises(ValueError, match="branch_not_active_or_not_in_company"):
         update_member(
-            company_id=str(company_id), membership_id=str(membership_id),
+            company_id=str(company_id), membership_id=str(owner_membership_id),
             issuer="https://issuer.example.test", subject="owner-subject",
             new_role="accountant", branch_ids=[str(foreign_branch_id)],
             connect=connect_db,
@@ -308,8 +313,8 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
 
     with pytest.raises(MemberUpdateDenied, match="owner_membership_requires_ownership_transfer"):
         update_member(
-            company_id=str(company_id), membership_id=str(membership_id),
-            issuer="https://issuer.example.test", subject="owner-subject",
+            company_id=str(company_id), membership_id=str(owner_membership_id),
+            issuer="https://issuer.example.test", subject="admin-subject",
             new_role="manager", branch_ids=[str(active_branch_id)],
             connect=connect_db,
         )
