@@ -36,7 +36,7 @@ def list_members(*, company_id: str, issuer: str, subject: str,
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT actor.id, cm.role
+                SELECT actor.id, actor_cm.role
                 FROM auth_identities ai
                 JOIN app_users actor ON actor.id = ai.user_id
                 JOIN company_memberships actor_cm ON actor_cm.user_id = actor.id
