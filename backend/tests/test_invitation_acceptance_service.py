@@ -57,3 +57,28 @@ def test_expired_invitation_is_rejected_without_attempting_rolled_back_update():
             connect=lambda *args, **kwargs: FakeConnection(cursor),
         )
     assert not any(q.startswith("update member_invitations") for q in cursor.executed)
+
+
+def test_already_accepted_invitation_token_cannot_be_replayed():
+    now = datetime.now(timezone.utc)
+    cursor = FakeCursor((
+        "invite-id", "company-id", "staff@example.com", "manager",
+        "accepted", now + timedelta(days=1), "active",
+    ))
+
+    with pytest.raises(service.InvitationAcceptanceConflict):
+        service.accept_invitation(
+            token="a" * 32,
+            issuer="https://issuer.example",
+            subject="subject-1",
+            verified_email="staff@example.com",
+            connect=lambda *args, **kwargs: FakeConnection(cursor),
+        )
+
+    # The locked invitation is rejected before identity or membership writes.
+    assert len(cursor.executed) == 1
+    assert cursor.executed[0].startswith("select i.id")
+    assert not any(
+        q.startswith(("insert ", "update ", "delete "))
+        for q in cursor.executed
+    )
