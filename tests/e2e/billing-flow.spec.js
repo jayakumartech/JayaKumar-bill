@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }) => {
     });
   });
   await page.reload();
+  await expect(page.locator('#companyNameSide')).toHaveText('என் கடை');
 });
 
 test('store can add product, customer, create invoice and reduce stock', async ({ page }) => {
