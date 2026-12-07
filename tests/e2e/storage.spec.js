@@ -41,7 +41,14 @@ test('legacy localStorage workspace migrates without losing records', async ({ p
     customers: [{ id: 'c-1', name: 'Old Customer', phone: '9000000000', address: 'Town' }],
     invoices: [{ id: 'i-1', number: 'JB-OLD-1', date: '2026-01-01T00:00:00.000Z', customer: 'Old Customer', items: [], subtotal: 0, discount: 0, total: 0, payment: 'Cash' }]
   };
-  await page.evaluate(data => localStorage.setItem('jayakumar_bill_v1', JSON.stringify(data)), legacy);
+  await page.evaluate(async data => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('jayakumar_bill_local');
+      request.onsuccess = resolve;
+      request.onerror = () => reject(request.error);
+    });
+    localStorage.setItem('jayakumar_bill_v1', JSON.stringify(data));
+  }, legacy);
   await page.reload();
 
   await expect(page.locator('#companyNameSide')).toHaveText('Legacy Store');
@@ -80,7 +87,14 @@ test('workspace remains available after a full page reload', async ({ page }) =>
 
 test('invalid legacy data is preserved and not silently overwritten', async ({ page }) => {
   const invalid = '{not-valid-json';
-  await page.evaluate(value => localStorage.setItem('jayakumar_bill_v1', value), invalid);
+  await page.evaluate(async value => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('jayakumar_bill_local');
+      request.onsuccess = resolve;
+      request.onerror = () => reject(request.error);
+    });
+    localStorage.setItem('jayakumar_bill_v1', value);
+  }, invalid);
   await page.reload();
   await expect(page.locator('#toast')).toContainText('உள்ளூர் தரவைத் திறக்க முடியவில்லை');
   expect(await page.evaluate(() => localStorage.getItem('jayakumar_bill_v1'))).toBe(invalid);
@@ -91,7 +105,14 @@ test('IndexedDB unavailable does not delete the legacy copy', async ({ page }) =
     settings: { name: 'Preserved Store', phone: '', address: '' },
     products: [], customers: [], invoices: []
   });
-  await page.evaluate(value => localStorage.setItem('jayakumar_bill_v1', value), legacy);
+  await page.evaluate(async value => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('jayakumar_bill_local');
+      request.onsuccess = resolve;
+      request.onerror = () => reject(request.error);
+    });
+    localStorage.setItem('jayakumar_bill_v1', value);
+  }, legacy);
   await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { configurable: true, value: undefined });
   });
