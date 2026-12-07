@@ -1,6 +1,5 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), today=()=>new Date().toISOString().slice(0,10);
-const KEY='jayakumar_bill_v1';
 let db, lines=[];
 function blank(){return JKStorage.blankState()}
 async function save(){try{await JKStorage.save(db);renderAll();return true}catch(error){console.error('Local save failed',error);toast('சேமிக்க முடியவில்லை. Browser storage அனுமதியைச் சரிபார்க்கவும்.');return false}}
