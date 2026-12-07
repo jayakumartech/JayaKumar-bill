@@ -10,8 +10,8 @@ This document records repository facts verified against the current `main` branc
 ## 1. Current repository baseline
 
 - The repository contains a static web client, PWA manifest/service-worker shell, a FastAPI backend foundation, draft PostgreSQL migrations, API documentation, and automated checks.
-- The latest reviewed commit is `61ddae208bbb2cf9af92f3bf82ea98ef6df1726c` (Invitation Directory API).
-- The Backend checks workflow for that commit completed successfully.
+- The latest reviewed commit is `5e7375dfca2fcbbc33022f22c0192a8f65200b9f` (real PostgreSQL concurrent invitation-acceptance test).
+- The Backend checks workflow for that commit completed successfully, including both backend unit/API tests and the PostgreSQL 16 migration/integration job.
 - GitHub Pages is enabled for the repository. A successful static-site deployment does not mean the API or database is deployed.
 
 ## 2. Implemented backend foundation
@@ -36,7 +36,7 @@ These are code-level implementations and test coverage, not proof of a live prod
 - No production PostgreSQL database is configured; migrations 001–005 are drafts and have not been applied to a live database.
 - No live Google sign-in, mobile OTP, account linking, or Owner/Admin 2FA provider is configured.
 - No invitation email/SMS delivery provider is configured; invitation tokens are currently returned for manual sharing.
-- No live PostgreSQL integration test or production migration validation has been completed.
+- CI now runs PostgreSQL 16 integration tests against an ephemeral database, including migration/constraint checks, database-backed authorization checks, and a two-connection concurrent invitation-acceptance race test. No production PostgreSQL database is configured and production migrations have not been applied.
 - Business APIs for product catalogue, stock, purchasing, sales, invoices, payments, accounting, reports, and notifications are not yet delivered as production-connected modules.
 - The web UI is not yet connected end-to-end to the backend business APIs.
 - Full offline business-data persistence, outbox synchronization, conflict handling, and cross-device sync have not been demonstrated.
@@ -48,13 +48,14 @@ These are code-level implementations and test coverage, not proof of a live prod
 
 Continue from the existing backend work without restarting the repository:
 
-1. Audit backend service SQL against migrations 001–005 and close any schema/transaction gaps.
-2. Strengthen database integration and authorization tests, especially tenant isolation, branch scope, invitation lifecycle, concurrency, and audit behavior.
+1. Continue auditing service SQL against migrations 001–006, including transaction boundaries and append-only audit behavior.
+2. Expand real PostgreSQL security coverage for company/branch/member lifecycle APIs, invitation revocation/replay, and concurrent edge cases.
 3. Complete remaining company/member administration lifecycle APIs and their API contracts.
-4. Resolve the still-open database, hosting, authentication, and offline-sync decisions before selecting or deploying providers.
-5. Implement the client/API integration and business modules in the approved phased roadmap.
-6. Implement offline sync, Android app, backup/restore, and release testing.
-7. Do not use real customer data until the security and recovery gates pass.
+4. Resolve database/hosting constraints without Vercel or a paid cloud database; assess a local-first architecture with IndexedDB and Google Drive backup/restore.
+5. Implement authentication/session management and connect the existing client to the backend.
+6. Build business modules in vertical slices: products/inventory, customers/suppliers, purchases, sales, GST, payments and accounting.
+7. Implement offline sync, Android packaging, backup/restore drills, and release QA.
+8. Do not use real customer data until the security and recovery gates pass.
 
 ## 5. Deferred feature — bilingual smart search
 
