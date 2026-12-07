@@ -96,3 +96,17 @@ Not included in the first release unless separately approved:
 - Application code, builds, automated tests, and deployment: not started.
 
 **Next gate:** Complete the proof-of-concept provider comparison and lock the minimum architecture decisions before creating production application modules.
+
+
+## 8. Local-first architecture decision — supersedes shared-backend assumptions
+
+The user selected local database, Google Drive backup only, and no paid hosting. Therefore Android Room and web/PWA IndexedDB are independent local sources of truth. GitHub Pages hosts static assets only. Google Drive stores encrypted backup archives; it is not a live database or sync engine. No central server session, SMS OTP, remote logout, central invitations, or cross-device live sync is included in this baseline. Existing FastAPI/PostgreSQL APIs remain preserved as an optional future self-hosted backend; do not wire them into the current local-only runtime.
+
+### Revised next phases
+1. Local authentication and session security implementation: Android Keystore, device credential/biometric, WebCrypto, inactivity lock, safe sign-out.
+2. Local database and schema foundation: Room and IndexedDB.
+3. Business modules as local transactional vertical slices: products/stock, parties, purchases, sales/GST, payments, accounting.
+4. Encrypted Google Drive backup/restore and recovery drills.
+5. PWA and Android UI integration, printing, accessibility and device QA.
+
+This decision reduces infrastructure cost but removes live collaboration and remote account administration. A future LAN server or hosted backend requires a separate explicit decision.
