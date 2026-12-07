@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates, member_invitations
+from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates, member_invitations, invitation_acceptance
 from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
@@ -70,6 +70,18 @@ class MemberInvitationResponse(BaseModel):
     role: str
     expires_at: str
     invitation_token: str
+
+
+class InvitationAcceptInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    invitation_token: str = Field(min_length=20, max_length=256)
+
+
+class InvitationAcceptResponse(BaseModel):
+    company_id: str
+    membership_id: str
+    role: str
+    assigned_branch_ids: list[str]
 
 
 class MemberUpdateInput(BaseModel):
@@ -229,6 +241,32 @@ async def create_company_invitation(company_id: str, payload: MemberInvitationIn
         invitation_token=result.token,
     )
 
+
+
+@app.post("/api/v1/invitations/accept", response_model=InvitationAcceptResponse,
+          tags=["invitations"])
+async def accept_company_invitation(payload: InvitationAcceptInput,
+                                    claims: dict = Depends(require_authenticated_user)):
+    # Never trust an email address supplied by the client; require OIDC's verified claim.
+    if claims.get("email_verified") is not True or not isinstance(claims.get("email"), str):
+        raise HTTPException(status_code=403, detail="verified_email_required")
+    try:
+        result = invitation_acceptance.accept_invitation(
+            token=payload.invitation_token, issuer=claims["iss"], subject=claims["sub"],
+            verified_email=claims["email"],
+        )
+    except invitation_acceptance.InvitationAcceptanceNotConfigured:
+        raise HTTPException(status_code=503, detail="invitation_database_not_configured") from None
+    except invitation_acceptance.InvitationAcceptanceNotFound:
+        raise HTTPException(status_code=404, detail="invitation_not_found") from None
+    except invitation_acceptance.InvitationAcceptanceDenied:
+        raise HTTPException(status_code=403, detail="invitation_email_mismatch_or_identity_denied") from None
+    except invitation_acceptance.InvitationAcceptanceConflict:
+        raise HTTPException(status_code=409, detail="invitation_not_usable_or_membership_exists") from None
+    return InvitationAcceptResponse(
+        company_id=result.company_id, membership_id=result.membership_id,
+        role=result.role, assigned_branch_ids=list(result.assigned_branch_ids),
+    )
 
 @app.patch("/api/v1/companies/{company_id}/members/{membership_id}",
            response_model=MemberUpdateResponse, tags=["memberships"])

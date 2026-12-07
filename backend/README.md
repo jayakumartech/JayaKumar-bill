@@ -64,7 +64,13 @@ Owner branch scope is company-wide. Other roles receive only their active branch
 Migration draft `003_branch_management.sql` adds branch lifecycle audit events. Creation/deactivation and audit insertion run in one database transaction. Company row locking serializes lifecycle actions to protect the last-active-branch rule. These endpoints require migrations 001–003 and a configured PostgreSQL database; no live database integration has been performed.
 
 
-### Member invitations (creation only)
+### Member invitations
+- `POST /api/v1/invitations/accept` accepts a token only when the verified OIDC `email_verified` claim is exactly `true` and its email matches the invitation.
+- Acceptance locks the invitation and creates the internal identity (without email-based auto-linking), active membership, branch assignments, accepted status and audit event in one transaction. Reuse, expired invitations, inactive branches, existing memberships and identity/email conflicts are rejected.
+- Existing login identities may accept only when their stored verified email is empty or matches; identity linking by matching email alone is deliberately not allowed.
+- The acceptance endpoint does not accept a client-supplied email, user ID, role, company ID or branch list.
+
+### Member invitations (creation)
 - `POST /api/v1/companies/{company_id}/invitations` creates a seven-day, one-time-token invitation for a normalized email address and one or more active branches.
 - Only active company Owner/Admin may create invitations. Admin cannot invite another Admin; Owner may invite Admin.
 - Only a SHA-256 token hash is stored. The raw random token is returned once to the authorized inviter for manual sharing.
