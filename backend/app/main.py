@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates
+from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates, member_invitations
 from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
@@ -54,6 +54,22 @@ class CompanyMemberItem(BaseModel):
 class CompanyMembersResponse(BaseModel):
     company_id: str
     members: list[CompanyMemberItem]
+
+
+class MemberInvitationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    email: str = Field(min_length=3, max_length=320)
+    role: str
+    branch_ids: list[str] = Field(min_length=1, max_length=100)
+
+
+class MemberInvitationResponse(BaseModel):
+    invitation_id: str
+    company_id: str
+    email: str
+    role: str
+    expires_at: str
+    invitation_token: str
 
 
 class MemberUpdateInput(BaseModel):
@@ -186,6 +202,32 @@ async def list_company_members(company_id: str,
             assigned_branch_ids=list(item.assigned_branch_ids),
         ) for item in members
     ])
+
+
+@app.post("/api/v1/companies/{company_id}/invitations",
+          response_model=MemberInvitationResponse, status_code=status.HTTP_201_CREATED,
+          tags=["invitations"])
+async def create_company_invitation(company_id: str, payload: MemberInvitationInput,
+                                    claims: dict = Depends(require_authenticated_user)):
+    # The token is returned once for manual sharing; no email/SMS delivery is configured.
+    try:
+        result = member_invitations.create_invitation(
+            company_id=company_id, issuer=claims["iss"], subject=claims["sub"],
+            email=payload.email, role=payload.role, branch_ids=payload.branch_ids,
+        )
+    except member_invitations.InvitationNotConfigured:
+        raise HTTPException(status_code=503, detail="invitation_database_not_configured") from None
+    except member_invitations.InvitationDenied:
+        raise HTTPException(status_code=403, detail="invitation_forbidden") from None
+    except member_invitations.InvitationConflict:
+        raise HTTPException(status_code=409, detail="member_or_pending_invitation_exists") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return MemberInvitationResponse(
+        invitation_id=result.invitation_id, company_id=result.company_id,
+        email=result.email, role=result.role, expires_at=result.expires_at,
+        invitation_token=result.token,
+    )
 
 
 @app.patch("/api/v1/companies/{company_id}/members/{membership_id}",

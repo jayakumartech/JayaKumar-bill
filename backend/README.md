@@ -62,3 +62,12 @@ Owner branch scope is company-wide. Other roles receive only their active branch
 - `POST /api/v1/companies/{company_id}/branches/{branch_id}/deactivate`: deactivates a branch; the last active branch cannot be deactivated.
 
 Migration draft `003_branch_management.sql` adds branch lifecycle audit events. Creation/deactivation and audit insertion run in one database transaction. Company row locking serializes lifecycle actions to protect the last-active-branch rule. These endpoints require migrations 001–003 and a configured PostgreSQL database; no live database integration has been performed.
+
+
+### Member invitations (creation only)
+- `POST /api/v1/companies/{company_id}/invitations` creates a seven-day, one-time-token invitation for a normalized email address and one or more active branches.
+- Only active company Owner/Admin may create invitations. Admin cannot invite another Admin; Owner may invite Admin.
+- Only a SHA-256 token hash is stored. The raw random token is returned once to the authorized inviter for manual sharing.
+- No email/SMS provider is configured. Do not claim that invitations are delivered automatically.
+- Acceptance is intentionally not exposed yet: it must first enforce a cryptographically verified email claim matching the invitation, and atomically create the membership and branch assignments. The current OIDC boundary does not yet enforce verified email claims.
+- Migration draft `005_member_invitations.sql` has not been applied to a live database.
