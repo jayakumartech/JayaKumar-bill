@@ -34,6 +34,7 @@ jobs:
       - name: Validate website JavaScript
         run: node --check assets/storage.js
           node --check assets/app.js
+          node --check tests/e2e/storage.spec.js
       - name: Run real browser tests
         run: npm run test:e2e
       - uses: actions/upload-pages-artifact@v3
