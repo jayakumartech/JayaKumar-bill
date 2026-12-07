@@ -1,6 +1,6 @@
 # Local-First Authentication & Session Security
 
-**Status:** Architecture decision locked from the user's latest instruction; implementation not yet started.  
+**Status:** Local-first architecture locked; Web/PWA IndexedDB storage foundation implemented. Encryption, app lock, Android authentication and Drive backup remain unimplemented.  
 **Repository:** `jayakumartech/JayaKumar-bill`  
 **Branch:** `main`  
 **Decision:** Local database on each device; Google Drive is backup storage only; no paid hosting and no cloud database.
@@ -121,4 +121,4 @@ The first storage implementation slice has been added to the existing web client
 - An existing IndexedDB workspace takes precedence over any stale legacy key.
 - Browser tests cover empty install, migration of products/customers/invoices/settings, reload persistence, malformed legacy data, and missing IndexedDB.
 
-This is a storage foundation only. It does not encrypt records, derive or protect a recovery key, implement an app lock, or provide authentication/session controls. Await the GitHub Pages Playwright workflow before treating the migration as verified. Next: complete migration/error-path QA, then design WebCrypto key derivation and unlock lifecycle before implementing encryption.
+This is a storage foundation only. It does not encrypt records, derive or protect a recovery key, implement an app lock, or provide authentication/session controls. The first verification run passed 7 browser tests, but its JavaScript syntax-check command was malformed and did not independently check every source file. A CI correction is committed; rerun and expanded migration/backup tests are required before this slice is fully verified. Next: complete CI verification, then design WebCrypto key derivation and unlock lifecycle before implementing encryption.
