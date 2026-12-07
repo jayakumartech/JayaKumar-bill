@@ -111,3 +111,14 @@ Before calling local authentication/session security complete:
 - Limitations around remote logout, OTP, and live multi-device sync are disclosed.
 
 **Current phase state:** Architecture boundary documented. No authentication/session implementation is claimed complete yet.
+
+## 8. Web/PWA local storage implementation update (2026-12-07)
+
+The first storage implementation slice has been added to the existing web client:
+- `assets/storage.js` provides IndexedDB version 1 with a single versioned workspace record.
+- Legacy `jayakumar_bill_v1` migration validates required sections and commits to IndexedDB before removing the old key.
+- Invalid legacy data and IndexedDB initialization failures preserve the legacy copy and stop app initialization rather than silently creating a replacement workspace.
+- An existing IndexedDB workspace takes precedence over any stale legacy key.
+- Browser tests cover empty install, migration of products/customers/invoices/settings, reload persistence, malformed legacy data, and missing IndexedDB.
+
+This is a storage foundation only. It does not encrypt records, derive or protect a recovery key, implement an app lock, or provide authentication/session controls. Await the GitHub Pages Playwright workflow before treating the migration as verified. Next: complete migration/error-path QA, then design WebCrypto key derivation and unlock lifecycle before implementing encryption.
