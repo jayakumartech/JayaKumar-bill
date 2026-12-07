@@ -69,6 +69,10 @@
   }
 
   async function migrateLegacyIfNeeded(db) {
+    // A committed IndexedDB workspace is authoritative; never let a stale legacy key replace it.
+    const currentRecord = await readRecord(db);
+    if (currentRecord) return;
+
     let legacyText = null;
     try {
       legacyText = global.localStorage.getItem(LEGACY_KEY);
