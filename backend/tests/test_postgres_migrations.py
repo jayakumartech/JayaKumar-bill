@@ -23,7 +23,9 @@ def test_all_migrations_apply_and_pending_invites_are_unique():
 
     with psycopg.connect(dsn, autocommit=True) as conn:
         with conn.cursor() as cur:
-            for migration in migrations:
+            # Apply the schema up to invitations, then seed an expired pending
+            # row so migration 006 must transition it and write its audit event.
+            for migration in migrations[:5]:
                 cur.execute(migration.read_text(encoding="utf-8"))
 
             cur.execute("""
@@ -47,8 +49,35 @@ def test_all_migrations_apply_and_pending_invites_are_unique():
 
             cur.execute("""
                 INSERT INTO member_invitations
+                    (company_id, email, role, token_hash, invited_by,
+                     created_at, expires_at)
+                VALUES (%s, 'expired@example.test', 'billing_staff', %s, %s,
+                        now() - interval '8 days', now() - interval '1 day')
+                RETURNING id
+            """, (company_id, "d" * 64, owner_id))
+            expired_invite_id = cur.fetchone()[0]
+
+            cur.execute(migrations[5].read_text(encoding="utf-8"))
+
+            cur.execute("""
+                SELECT status FROM member_invitations WHERE id=%s
+            """, (expired_invite_id,))
+            assert cur.fetchone()[0] == "expired"
+
+            cur.execute("""
+                SELECT action, actor_user_id
+                FROM invitation_events WHERE invitation_id=%s
+            """, (expired_invite_id,))
+            event = cur.fetchone()
+            assert event is not None
+            assert event[0] == "expired"
+            assert str(event[1]) == str(owner_id)
+
+            cur.execute("""
+                INSERT INTO member_invitations
                     (company_id, email, role, token_hash, invited_by, expires_at)
-                VALUES (%s, 'staff@example.test', 'billing_staff', %s, %s, now() + interval '7 days')
+                VALUES (%s, 'staff@example.test', 'billing_staff', %s, %s,
+                        now() + interval '7 days')
                 RETURNING id
             """, (company_id, "a" * 64, owner_id))
             first_invite_id = cur.fetchone()[0]
@@ -64,7 +93,8 @@ def test_all_migrations_apply_and_pending_invites_are_unique():
                 cur.execute("""
                     INSERT INTO member_invitations
                         (company_id, email, role, token_hash, invited_by, expires_at)
-                    VALUES (%s, 'staff@example.test', 'manager', %s, %s, now() + interval '7 days')
+                    VALUES (%s, 'staff@example.test', 'manager', %s, %s,
+                            now() + interval '7 days')
                 """, (company_id, "b" * 64, owner_id))
             except psycopg.errors.UniqueViolation:
                 pass
@@ -79,7 +109,8 @@ def test_all_migrations_apply_and_pending_invites_are_unique():
             cur.execute("""
                 INSERT INTO member_invitations
                     (company_id, email, role, token_hash, invited_by, expires_at)
-                VALUES (%s, 'staff@example.test', 'manager', %s, %s, now() + interval '7 days')
+                VALUES (%s, 'staff@example.test', 'manager', %s, %s,
+                        now() + interval '7 days')
             """, (company_id, "c" * 64, owner_id))
 
             cur.execute("""
