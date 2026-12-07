@@ -120,3 +120,92 @@ def test_all_migrations_apply_and_pending_invites_are_unique():
                        to_regclass('public.member_invitations_one_pending_per_email')
             """)
             assert all(cur.fetchone())
+
+
+
+def test_postgres_membership_scope_uses_only_active_assigned_branches():
+    """Exercise authorization SQL against PostgreSQL, not only mocked cursors."""
+    dsn = os.environ.get("MIGRATION_TEST_DATABASE_URL")
+    if not dsn:
+        return
+
+    from app.authorization import (
+        AuthorizationDenied, BusinessRole, require_branch_access,
+    )
+    from app.db_authorization import load_access_context
+
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT c.id, u.id
+                FROM companies c
+                JOIN app_users u ON u.email='owner@example.test'
+                WHERE c.legal_name='Migration Test Company'
+            """)
+            company_id, owner_id = cur.fetchone()
+            cur.execute("""
+                INSERT INTO auth_identities (user_id, issuer, subject)
+                VALUES (%s, 'https://issuer.example.test', 'owner-subject')
+                ON CONFLICT (issuer, subject) DO NOTHING
+            """, (owner_id,))
+            cur.execute("""
+                INSERT INTO company_memberships (company_id, user_id, role, status)
+                VALUES (%s, %s, 'owner', 'active')
+                ON CONFLICT (company_id, user_id) DO NOTHING
+            """, (company_id, owner_id))
+
+            cur.execute("""
+                INSERT INTO app_users (display_name, email)
+                VALUES ('Integration Manager', 'manager@example.test')
+                RETURNING id
+            """)
+            manager_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO auth_identities (user_id, issuer, subject)
+                VALUES (%s, 'https://issuer.example.test', 'manager-subject')
+            """, (manager_id,))
+            cur.execute("""
+                INSERT INTO company_memberships (company_id, user_id, role, status)
+                VALUES (%s, %s, 'manager', 'active')
+                RETURNING id
+            """, (company_id, manager_id))
+            membership_id = cur.fetchone()[0]
+
+            cur.execute("""
+                INSERT INTO branches (company_id, branch_code, branch_name, status)
+                VALUES (%s, 'AUTH-ACTIVE', 'Authorization Active Branch', 'active')
+                RETURNING id
+            """, (company_id,))
+            active_branch_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO branches (company_id, branch_code, branch_name, status)
+                VALUES (%s, 'AUTH-INACTIVE', 'Authorization Inactive Branch', 'inactive')
+                RETURNING id
+            """, (company_id,))
+            inactive_branch_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO branch_memberships (company_id, branch_id, membership_id)
+                VALUES (%s, %s, %s), (%s, %s, %s)
+            """, (company_id, active_branch_id, membership_id,
+                  company_id, inactive_branch_id, membership_id))
+
+    def connect_db(*args, **kwargs):
+        return psycopg.connect(dsn, **kwargs)
+
+    manager_access = load_access_context(
+        issuer="https://issuer.example.test", subject="manager-subject",
+        company_id=str(company_id), connect=connect_db,
+    )
+    assert manager_access.context.role is BusinessRole.MANAGER
+    assert manager_access.active_branch_ids == (str(active_branch_id),)
+    require_branch_access(manager_access.context, str(active_branch_id))
+    with pytest.raises(AuthorizationDenied, match="branch_access_denied"):
+        require_branch_access(manager_access.context, str(inactive_branch_id))
+
+    owner_access = load_access_context(
+        issuer="https://issuer.example.test", subject="owner-subject",
+        company_id=str(company_id), connect=connect_db,
+    )
+    assert owner_access.context.role is BusinessRole.OWNER
+    # Owners have company-wide scope even when they have no branch assignment.
+    require_branch_access(owner_access.context, str(inactive_branch_id))
