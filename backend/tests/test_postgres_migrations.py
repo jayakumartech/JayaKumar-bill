@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import psycopg
+import pytest
 
 
 def test_all_migrations_apply_and_pending_invites_are_unique():
