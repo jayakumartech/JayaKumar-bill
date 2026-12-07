@@ -77,3 +77,10 @@ Migration draft `003_branch_management.sql` adds branch lifecycle audit events. 
 - No email/SMS provider is configured. Do not claim that invitations are delivered automatically.
 - Acceptance is exposed at POST /api/v1/invitations/accept. It requires a verified OIDC email claim matching the invitation and atomically creates the membership and branch assignments, marks the invitation accepted, and writes an audit event. Expired invitations are rejected; persisting an expired status is a separate committed lifecycle operation.
 - Migration draft `005_member_invitations.sql` has not been applied to a live database.
+
+
+## Local-first product architecture decision
+
+The current product baseline is local-first: Android Room and web/PWA IndexedDB are independent local data stores. Google Drive is encrypted backup/restore storage only. GitHub Pages serves static assets; there is no selected hosted API or cloud database.
+
+This FastAPI/PostgreSQL backend remains an optional future self-hosted/LAN foundation. Its OIDC/JWKS bearer-token verifier is not a complete login/session lifecycle and is not connected to the local-only production client. Do not claim central sessions, refresh-token rotation, remote logout, OTP, or cross-device live synchronization. See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md.
