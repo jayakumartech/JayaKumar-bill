@@ -10,8 +10,8 @@ This document records repository facts verified against the current `main` branc
 ## 1. Current repository baseline
 
 - The repository contains a static web client, PWA manifest/service-worker shell, a FastAPI backend foundation, draft PostgreSQL migrations, API documentation, and automated checks.
-- The latest reviewed commit is `5e7375dfca2fcbbc33022f22c0192a8f65200b9f` (real PostgreSQL concurrent invitation-acceptance test).
-- The Backend checks workflow for that commit completed successfully, including both backend unit/API tests and the PostgreSQL 16 migration/integration job.
+- The latest reviewed commit is `b061a134a030230a05fcd32c99c2e3b5a560768a` (PostgreSQL company/branch/member security and audit tests; fixed member-directory SQL alias).
+- The Backend checks workflow for that commit completed successfully, including backend unit/API tests and the PostgreSQL 16 migration/integration job. The latest integration batch verified tenant isolation, manager directory denial, membership role/branch updates and audit rows, foreign-branch rejection without mutation, branch lifecycle audit rows, foreign-branch deactivation denial, and last-active-branch protection.
 - GitHub Pages is enabled for the repository. A successful static-site deployment does not mean the API or database is deployed.
 
 ## 2. Implemented backend foundation
@@ -49,7 +49,7 @@ These are code-level implementations and test coverage, not proof of a live prod
 Continue from the existing backend work without restarting the repository:
 
 1. Continue auditing service SQL against migrations 001–006, including transaction boundaries and append-only audit behavior.
-2. Expand real PostgreSQL security coverage for company/branch/member lifecycle APIs, invitation revocation/replay, and concurrent edge cases.
+2. Continue expanding real PostgreSQL security coverage for invitation revocation/replay, ownership/admin edge cases, and concurrent company/branch lifecycle operations.
 3. Complete remaining company/member administration lifecycle APIs and their API contracts.
 4. Resolve database/hosting constraints without Vercel or a paid cloud database; assess a local-first architecture with IndexedDB and Google Drive backup/restore.
 5. Implement authentication/session management and connect the existing client to the backend.
