@@ -20,7 +20,7 @@ The original topic files remain in `docs/` for traceability. New documentation u
 - Authentication, APIs, Android app, website/PWA: not implemented.
 - Production deployment: not started.
 
-## Implemented backend foundation (not yet connected to a live database)\n\n- Verified-identity company registration and platform approval primitives.\n- Server-resolved company access context and fail-closed role/branch authorization.\n- Audited branch create/deactivate endpoints; the final active branch cannot be deactivated.\n- Owner/Admin-only member directory with role, membership status, and active branch assignments.\n- PostgreSQL migrations remain drafts; no database, live authentication provider, invitations, OTP, or member editing workflow is configured.\n\n## Development principles
+## Implemented backend foundation (not yet connected to a live database)\n\n- Verified-identity company registration and platform approval primitives.\n- Server-resolved company access context and fail-closed role/branch authorization.\n- Audited branch create/deactivate endpoints; the final active branch cannot be deactivated.\n- Owner/Admin-only member directory with role, membership status, and active branch assignments.\n- Audited member role and branch assignment updates; server-side Owner/Admin policy.\n- PostgreSQL migrations remain drafts; no database, live authentication provider, invitations, OTP, or member editing workflow is configured.\n\n## Development principles
 
 - One repository; use the `main` branch.
 - Mobile-first workflow; Android phone-friendly development.

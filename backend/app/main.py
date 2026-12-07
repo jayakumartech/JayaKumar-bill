@@ -56,6 +56,18 @@ class CompanyMembersResponse(BaseModel):
     members: list[CompanyMemberItem]
 
 
+class MemberUpdateInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    role: str
+    branch_ids: list[str] = Field(min_length=1, max_length=100)
+
+
+class MemberUpdateResponse(BaseModel):
+    membership_id: str
+    role: str
+    assigned_branch_ids: list[str]
+
+
 class CompanyDecisionInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     decision: str
@@ -174,6 +186,29 @@ async def list_company_members(company_id: str,
             assigned_branch_ids=list(item.assigned_branch_ids),
         ) for item in members
     ])
+
+
+@app.patch("/api/v1/companies/{company_id}/members/{membership_id}",
+           response_model=MemberUpdateResponse, tags=["memberships"])
+async def update_company_member(company_id: str, membership_id: str, payload: MemberUpdateInput,
+                                claims: dict = Depends(require_authenticated_user)):
+    try:
+        result = member_updates.update_member(
+            company_id=company_id, membership_id=membership_id,
+            issuer=claims["iss"], subject=claims["sub"],
+            new_role=payload.role, branch_ids=payload.branch_ids,
+        )
+    except member_updates.MemberUpdateNotConfigured:
+        raise HTTPException(status_code=503, detail="member_update_database_not_configured") from None
+    except member_updates.MemberUpdateDenied:
+        raise HTTPException(status_code=403, detail="member_update_forbidden") from None
+    except member_updates.MemberUpdateNotFound:
+        raise HTTPException(status_code=404, detail="membership_not_found") from None
+    except member_updates.MemberUpdateConflict:
+        raise HTTPException(status_code=409, detail="membership_not_active") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return MemberUpdateResponse(**result)
 
 
 @app.get("/api/v1/companies/{company_id}/access",
