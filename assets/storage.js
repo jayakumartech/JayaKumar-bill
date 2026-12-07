@@ -20,11 +20,16 @@
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       throw new Error('Stored workspace is not a valid object.');
     }
-    if (!value.settings || typeof value.settings !== 'object' ||
+    if (!value.settings || typeof value.settings !== 'object' || Array.isArray(value.settings) ||
         !Array.isArray(value.products) ||
         !Array.isArray(value.customers) ||
         !Array.isArray(value.invoices)) {
       throw new Error('Stored workspace is missing required data sections.');
+    }
+    for (const section of ['products', 'customers', 'invoices']) {
+      if (value[section].some(item => !item || typeof item !== 'object' || Array.isArray(item))) {
+        throw new Error('Stored workspace contains an invalid ' + section + ' record.');
+      }
     }
     return value;
   }
