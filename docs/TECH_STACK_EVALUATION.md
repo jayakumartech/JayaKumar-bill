@@ -76,3 +76,16 @@ This direction keeps financial data relational and allows native Android behavio
 
 ---
 **Implementation gate:** No application code, provider account, paid subscription, public deployment, or production customer data should be started until the architecture and operational risks have been reviewed.
+
+
+## 7. User-confirmed architecture decision — 2026-12-07
+
+Selected: local database + Google Drive backup only + no paid hosting. This supersedes the earlier Supabase/shared-backend candidate for the current release.
+
+- Android: Kotlin + Jetpack Compose + Room + Android Keystore + WorkManager.
+- Web/PWA: existing static web client, service worker, IndexedDB + WebCrypto.
+- Hosting: GitHub Pages for static assets only.
+- Backup: encrypted archives in the user's Google Drive app-specific folder, subject to OAuth approval and storage quota.
+- No cloud database, Vercel, or paid API hosting.
+
+The existing FastAPI/PostgreSQL foundation is preserved as optional future self-hosted/LAN mode and is not the current runtime. No live cross-device sync, central session revocation, or SMS OTP can be promised under this baseline. See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md.
