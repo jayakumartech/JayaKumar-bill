@@ -177,6 +177,7 @@
     save,
     clear,
     blankState,
+    validateState,
     databaseName: DB_NAME,
     legacyKey: LEGACY_KEY
   });
