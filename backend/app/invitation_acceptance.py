@@ -44,10 +44,8 @@ def accept_invitation(*, token: str, issuer: str, subject: str,
                 raise InvitationAcceptanceConflict()
             cursor.execute("SELECT now()")
             if expires_at <= cursor.fetchone()[0]:
-                cursor.execute("""
-                    UPDATE member_invitations SET status='expired', updated_at=now()
-                    WHERE id=%s AND status='pending'
-                """, (invitation_id,))
+                # Raising rolls back this transaction; expiry persistence belongs
+                # in a separate committed lifecycle operation.
                 raise InvitationAcceptanceConflict()
             if invited_email.casefold() != email:
                 raise InvitationAcceptanceDenied()

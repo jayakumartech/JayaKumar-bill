@@ -75,5 +75,5 @@ Migration draft `003_branch_management.sql` adds branch lifecycle audit events. 
 - Only active company Owner/Admin may create invitations. Admin cannot invite another Admin; Owner may invite Admin.
 - Only a SHA-256 token hash is stored. The raw random token is returned once to the authorized inviter for manual sharing.
 - No email/SMS provider is configured. Do not claim that invitations are delivered automatically.
-- Acceptance is intentionally not exposed yet: it must first enforce a cryptographically verified email claim matching the invitation, and atomically create the membership and branch assignments. The current OIDC boundary does not yet enforce verified email claims.
+- Acceptance is exposed at POST /api/v1/invitations/accept. It requires a verified OIDC email claim matching the invitation and atomically creates the membership and branch assignments, marks the invitation accepted, and writes an audit event. Expired invitations are rejected; persisting an expired status is a separate committed lifecycle operation.
 - Migration draft `005_member_invitations.sql` has not been applied to a live database.
