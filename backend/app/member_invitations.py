@@ -76,6 +76,27 @@ def create_invitation(*, company_id: str, issuer: str, subject: str,
             valid = {row[0] for row in cursor.fetchall()}
             if valid != set(normalized_branches):
                 raise ValueError("branch_not_active_or_not_in_company")
+            # Serialize concurrent invitation attempts for the same company/email.
+            # The partial unique index in migration 006 is the final database guard.
+            lock_key = f"{company_id}:{normalized_email}"
+            cursor.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (lock_key,),
+            )
+            # Expire stale invitations before checking for an existing pending one.
+            # Keep the status transition and its audit event in this transaction.
+            cursor.execute("""
+                WITH expired AS (
+                    UPDATE member_invitations
+                    SET status='expired', updated_at=now()
+                    WHERE company_id=%s AND email=%s
+                      AND status='pending' AND expires_at <= now()
+                    RETURNING id, email, role
+                )
+                INSERT INTO invitation_events
+                  (company_id, invitation_id, actor_user_id, action, email, role)
+                SELECT %s, id, %s, 'expired', email, role FROM expired
+            """, (company_id, normalized_email, company_id, actor_id))
             cursor.execute("""
                 SELECT 1 FROM company_memberships cm
                 JOIN app_users u ON u.id=cm.user_id
@@ -89,12 +110,15 @@ def create_invitation(*, company_id: str, issuer: str, subject: str,
             """, (company_id, normalized_email, company_id, normalized_email))
             if cursor.fetchone() is not None:
                 raise InvitationConflict("member_or_pending_invitation_exists")
-            cursor.execute("""
+            try:
+                cursor.execute("""
                 INSERT INTO member_invitations
                   (company_id, email, role, token_hash, status, invited_by, expires_at)
                 VALUES (%s,%s,%s,%s,'pending',%s,%s)
                 RETURNING id
-            """, (company_id, normalized_email, role, token_hash, actor_id, expires))
+                """, (company_id, normalized_email, role, token_hash, actor_id, expires))
+            except psycopg.errors.UniqueViolation as exc:
+                raise InvitationConflict("member_or_pending_invitation_exists") from exc
             invitation_id = str(cursor.fetchone()[0])
             for branch_id in normalized_branches:
                 cursor.execute("""
