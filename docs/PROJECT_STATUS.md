@@ -80,3 +80,12 @@ A module is complete only after its database schema, API, authorization, UI inte
 ## 8. Current authentication/session phase
 
 See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md. The next implementation work is device-local unlock, encryption-key protection, lock lifecycle, and encrypted backup identity boundaries. Do not implement fake server-side refresh sessions or remote revocation without a trusted server and persistent session store.
+
+## 9. Web/PWA IndexedDB migration — implementation in progress
+
+- Added `assets/storage.js`, a versioned IndexedDB adapter using database `jayakumar_bill_local`, object store `appState`, and a single `workspace` record.
+- The first-run migration reads the legacy `jayakumar_bill_v1` localStorage record, validates the expected settings/products/customers/invoices sections, writes it in a read-write IndexedDB transaction, and removes the legacy key only after transaction completion.
+- If IndexedDB is unavailable or legacy JSON is invalid, initialization reports an error and leaves the legacy copy intact. An existing IndexedDB workspace is authoritative and is not overwritten by a stale legacy key.
+- The web app now loads and saves its workspace through IndexedDB. JSON backup/restore and CSV export remain available; backup encryption is not implemented yet.
+- Added browser tests for empty initialization, migration, reload persistence, invalid legacy data preservation, and IndexedDB-unavailable behavior. Existing billing tests now reset IndexedDB between cases.
+- **Verification state:** GitHub Pages browser-test workflow must pass on the latest commit before this slice is marked verified. This is not encrypted storage, app lock, authentication, Android Room/Keystore, or Google Drive backup.
