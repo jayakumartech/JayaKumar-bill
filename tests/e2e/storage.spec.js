@@ -122,3 +122,70 @@ test('IndexedDB unavailable does not delete the legacy copy', async ({ page }) =
   await expect(page.locator('#toast')).toContainText('உள்ளூர் தரவைத் திறக்க முடியவில்லை');
   expect(await page.evaluate(() => localStorage.getItem('jayakumar_bill_v1'))).toBe(legacy);
 });
+
+test('existing IndexedDB workspace wins over stale legacy localStorage data', async ({ page }) => {
+  const current = {
+    settings: { name: 'Current IndexedDB Store', phone: '', address: '' },
+    products: [], customers: [], invoices: []
+  };
+  const stale = {
+    settings: { name: 'Stale Legacy Store', phone: '', address: '' },
+    products: [], customers: [], invoices: []
+  };
+  await page.evaluate(async ({ current, stale }) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('jayakumar_bill_local', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('appState', 'readwrite');
+      tx.objectStore('appState').put({
+        id: 'workspace', schemaVersion: 1, updatedAt: new Date().toISOString(), data: current
+      });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    localStorage.setItem('jayakumar_bill_v1', JSON.stringify(stale));
+  }, { current, stale });
+  await page.reload();
+  await expect(page.locator('#companyNameSide')).toHaveText('Current IndexedDB Store');
+  expect(await page.evaluate(() => localStorage.getItem('jayakumar_bill_v1'))).not.toBeNull();
+});
+
+test('backup restore replaces local data and survives reload', async ({ page }) => {
+  const backup = {
+    settings: { name: 'Restored Backup Store', phone: '9000000000', address: 'Tamil Nadu' },
+    products: [{ id: 'restore-p1', name: 'Restored Product', sku: 'RP-1', price: 25, qty: 6, min: 1 }],
+    customers: [], invoices: []
+  };
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#restoreInput').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup))
+  });
+  await expect(page.locator('#companyNameSide')).toHaveText('Restored Backup Store');
+  await expect(page.locator('#productsTable')).toContainText('Restored Product');
+  await page.reload();
+  await expect(page.locator('#companyNameSide')).toHaveText('Restored Backup Store');
+  await expect(page.locator('#productsTable')).toContainText('Restored Product');
+});
+
+test('invalid backup restore does not replace existing workspace', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Keep Existing Product');
+  await page.locator('#f_price').fill('12');
+  await page.locator('#f_qty').fill('2');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#productsTable')).toContainText('Keep Existing Product');
+  await page.locator('#restoreInput').setInputFiles({
+    name: 'broken.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ settings: {}, products: {}, customers: [], invoices: [] }))
+  });
+  await expect(page.locator('#toast')).toContainText('சரியான backup JSON கோப்பு அல்ல');
+  await expect(page.locator('#productsTable')).toContainText('Keep Existing Product');
+});
