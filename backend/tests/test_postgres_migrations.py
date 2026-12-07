@@ -206,6 +206,58 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
     with pytest.raises(AuthorizationDenied, match="permission_denied"):
         require_permission(manager_access.context, Permission.USERS_MANAGE)
 
+    # Member-management mutations must remain inside the actor's company.
+    from app.member_updates import MemberUpdateNotFound, update_member
+
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO companies (legal_name, status)
+                VALUES ('Member Scope Other Company', 'active')
+                RETURNING id
+            """)
+            foreign_company_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO branches (company_id, branch_code, branch_name, status)
+                VALUES (%s, 'FOREIGN', 'Foreign Branch', 'active')
+                RETURNING id
+            """, (foreign_company_id,))
+            foreign_branch_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO app_users (display_name, email)
+                VALUES ('Foreign Company Staff', 'foreign-staff@example.test')
+                RETURNING id
+            """)
+            foreign_user_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO company_memberships (company_id, user_id, role, status)
+                VALUES (%s, %s, 'billing_staff', 'active')
+                RETURNING id
+            """, (foreign_company_id, foreign_user_id))
+            foreign_membership_id = cur.fetchone()[0]
+
+    with pytest.raises(ValueError, match="branch_not_active_or_not_in_company"):
+        update_member(
+            company_id=str(company_id), membership_id=str(membership_id),
+            issuer="https://issuer.example.test", subject="owner-subject",
+            new_role="accountant", branch_ids=[str(foreign_branch_id)],
+            connect=connect_db,
+        )
+
+    with pytest.raises(MemberUpdateNotFound):
+        update_member(
+            company_id=str(company_id), membership_id=str(foreign_membership_id),
+            issuer="https://issuer.example.test", subject="owner-subject",
+            new_role="accountant", branch_ids=[str(active_branch_id)],
+            connect=connect_db,
+        )
+
+    # Failed cross-company attempts must not mutate the original membership.
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT role FROM company_memberships WHERE id=%s", (membership_id,))
+            assert cur.fetchone()[0] == "manager"
+
     # A valid identity in one company must not gain access by changing company_id.
     with psycopg.connect(dsn, autocommit=True) as conn:
         with conn.cursor() as cur:
