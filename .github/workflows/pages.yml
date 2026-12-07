@@ -32,7 +32,8 @@ jobs:
           npm install
           npx playwright install --with-deps chromium
       - name: Validate website JavaScript
-        run: node --check assets/app.js
+        run: node --check assets/storage.js
+          node --check assets/app.js
       - name: Run real browser tests
         run: npm run test:e2e
       - uses: actions/upload-pages-artifact@v3
