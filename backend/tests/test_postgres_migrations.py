@@ -476,3 +476,220 @@ def test_postgres_concurrent_invitation_acceptance_is_single_winner():
                 (invitation_id,),
             )
             assert cur.fetchone()[0] == 1
+
+
+def test_postgres_company_branch_member_security_and_audit():
+    """Verify real PostgreSQL tenant boundaries and atomic member/branch audit writes."""
+    dsn = os.environ.get("MIGRATION_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("MIGRATION_TEST_DATABASE_URL is required for PostgreSQL security testing")
+
+    from app.branch_management import (
+        BranchNotFound, LastActiveBranch, create_branch, deactivate_branch,
+    )
+    from app.db_authorization import AccessContextNotFound, load_access_context
+    from app.member_directory import MemberDirectoryDenied, list_members
+    from app.member_updates import update_member
+
+    suffix = uuid4().hex
+    issuer = "https://security-test.example.test"
+    owner_subject = f"owner-{suffix}"
+    manager_subject = f"manager-{suffix}"
+
+    # Create two isolated tenants so every negative test uses real foreign IDs.
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO app_users (display_name, email) VALUES (%s, %s) RETURNING id",
+                ("Security Test Owner", f"owner-{suffix}@example.test"),
+            )
+            owner_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO auth_identities (user_id, issuer, subject) VALUES (%s, %s, %s)",
+                (owner_id, issuer, owner_subject),
+            )
+            cur.execute(
+                "INSERT INTO companies (legal_name, status) VALUES (%s, 'active') RETURNING id",
+                (f"Security Test Company {suffix}",),
+            )
+            company_id = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO company_memberships (company_id, user_id, role, status)
+                   VALUES (%s, %s, 'owner', 'active') RETURNING id""",
+                (company_id, owner_id),
+            )
+            owner_membership_id = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO branches (company_id, branch_code, branch_name, status)
+                   VALUES (%s, %s, 'Primary Branch', 'active') RETURNING id""",
+                (company_id, f"SEC-{suffix[:12]}-A"),
+            )
+            primary_branch_id = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO branches (company_id, branch_code, branch_name, status)
+                   VALUES (%s, %s, 'Secondary Branch', 'active') RETURNING id""",
+                (company_id, f"SEC-{suffix[:12]}-B"),
+            )
+            secondary_branch_id = cur.fetchone()[0]
+
+            cur.execute(
+                "INSERT INTO app_users (display_name, email) VALUES (%s, %s) RETURNING id",
+                ("Security Test Manager", f"manager-{suffix}@example.test"),
+            )
+            manager_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO auth_identities (user_id, issuer, subject) VALUES (%s, %s, %s)",
+                (manager_id, issuer, manager_subject),
+            )
+            cur.execute(
+                """INSERT INTO company_memberships (company_id, user_id, role, status)
+                   VALUES (%s, %s, 'manager', 'active') RETURNING id""",
+                (company_id, manager_id),
+            )
+            manager_membership_id = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO branch_memberships (company_id, branch_id, membership_id)
+                   VALUES (%s, %s, %s)""",
+                (company_id, primary_branch_id, manager_membership_id),
+            )
+
+            cur.execute(
+                "INSERT INTO companies (legal_name, status) VALUES (%s, 'active') RETURNING id",
+                (f"Foreign Security Company {suffix}",),
+            )
+            foreign_company_id = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO branches (company_id, branch_code, branch_name, status)
+                   VALUES (%s, %s, 'Foreign Branch', 'active') RETURNING id""",
+                (foreign_company_id, f"FOR-{suffix[:12]}"),
+            )
+            foreign_branch_id = cur.fetchone()[0]
+
+    def connect_db(*args, **kwargs):
+        return psycopg.connect(dsn, **kwargs)
+
+    # Manager is restricted to its own company and assigned active branch.
+    manager_access = load_access_context(
+        issuer=issuer, subject=manager_subject, company_id=str(company_id),
+        connect=connect_db,
+    )
+    assert manager_access.active_branch_ids == (str(primary_branch_id),)
+    with pytest.raises(AccessContextNotFound):
+        load_access_context(
+            issuer=issuer, subject=manager_subject, company_id=str(foreign_company_id),
+            connect=connect_db,
+        )
+    with pytest.raises(MemberDirectoryDenied):
+        list_members(
+            company_id=str(company_id), issuer=issuer, subject=manager_subject,
+            connect=connect_db,
+        )
+
+    # Owner can move the member's assignment; role, branch links, and audit
+    # history must be committed together.
+    updated = update_member(
+        company_id=str(company_id), membership_id=str(manager_membership_id),
+        issuer=issuer, subject=owner_subject, new_role="accountant",
+        branch_ids=[str(secondary_branch_id)], connect=connect_db,
+    )
+    assert updated["role"] == "accountant"
+    assert updated["assigned_branch_ids"] == [str(secondary_branch_id)]
+
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT role FROM company_memberships WHERE id=%s",
+                (manager_membership_id,),
+            )
+            assert cur.fetchone()[0] == "accountant"
+            cur.execute(
+                "SELECT branch_id::text FROM branch_memberships WHERE membership_id=%s",
+                (manager_membership_id,),
+            )
+            assert [row[0] for row in cur.fetchall()] == [str(secondary_branch_id)]
+            cur.execute(
+                """SELECT actor_user_id, previous_role, new_role,
+                          previous_branch_ids, new_branch_ids
+                   FROM membership_events WHERE membership_id=%s""",
+                (manager_membership_id,),
+            )
+            event = cur.fetchone()
+            assert event is not None
+            assert str(event[0]) == str(owner_id)
+            assert event[1:3] == ("manager", "accountant")
+            old_branches = json.loads(event[3]) if isinstance(event[3], str) else event[3]
+            new_branches = json.loads(event[4]) if isinstance(event[4], str) else event[4]
+            assert old_branches == [str(primary_branch_id)]
+            assert new_branches == [str(secondary_branch_id)]
+
+    # A foreign-company branch ID is rejected before any membership or audit
+    # mutation; the prior valid state must remain intact.
+    with pytest.raises(ValueError, match="branch_not_active_or_not_in_company"):
+        update_member(
+            company_id=str(company_id), membership_id=str(manager_membership_id),
+            issuer=issuer, subject=owner_subject, new_role="manager",
+            branch_ids=[str(foreign_branch_id)], connect=connect_db,
+        )
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT role FROM company_memberships WHERE id=%s",
+                (manager_membership_id,),
+            )
+            assert cur.fetchone()[0] == "accountant"
+            cur.execute(
+                "SELECT count(*) FROM membership_events WHERE membership_id=%s",
+                (manager_membership_id,),
+            )
+            assert cur.fetchone()[0] == 1
+
+    # Branch creation/deactivation must write their audit rows in the same
+    # transaction, and foreign IDs / last-active-branch attempts must fail.
+    created = create_branch(
+        company_id=str(company_id), issuer=issuer, subject=owner_subject,
+        branch_code=f"SEC-{suffix[:12]}-C", branch_name="Lifecycle Test Branch",
+        connect=connect_db,
+    )
+    assert created.status == "active"
+    deactivated = deactivate_branch(
+        company_id=str(company_id), branch_id=created.branch_id,
+        issuer=issuer, subject=owner_subject, connect=connect_db,
+    )
+    assert deactivated.status == "inactive"
+
+    with pytest.raises(BranchNotFound):
+        deactivate_branch(
+            company_id=str(company_id), branch_id=str(foreign_branch_id),
+            issuer=issuer, subject=owner_subject, connect=connect_db,
+        )
+
+    # Secondary branch is the only remaining active branch after the new
+    # lifecycle branch was deactivated; attempting to deactivate it is denied.
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE branches SET status='inactive' WHERE id=%s",
+                (primary_branch_id,),
+            )
+    with pytest.raises(LastActiveBranch):
+        deactivate_branch(
+            company_id=str(company_id), branch_id=str(secondary_branch_id),
+            issuer=issuer, subject=owner_subject, connect=connect_db,
+        )
+
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT action, previous_status, new_status
+                   FROM branch_events WHERE branch_id=%s ORDER BY created_at""",
+                (created.branch_id,),
+            )
+            assert cur.fetchall() == [
+                ("created", None, "active"),
+                ("deactivated", "active", "inactive"),
+            ]
+            cur.execute(
+                "SELECT status FROM branches WHERE id=%s",
+                (secondary_branch_id,),
+            )
+            assert cur.fetchone()[0] == "active"
