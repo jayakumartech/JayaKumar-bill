@@ -1,6 +1,10 @@
 """Real PostgreSQL smoke test for the complete schema migration chain."""
+import hashlib
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -354,3 +358,121 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
     assert owner_access.context.role is BusinessRole.OWNER
     # Owners have company-wide scope even when they have no branch assignment.
     require_branch_access(owner_access.context, str(inactive_branch_id))
+
+
+
+def test_postgres_concurrent_invitation_acceptance_is_single_winner():
+    """Two real PostgreSQL sessions racing one token must create one membership."""
+    dsn = os.environ.get("MIGRATION_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("MIGRATION_TEST_DATABASE_URL is required for PostgreSQL concurrency testing")
+
+    from app import invitation_acceptance as service
+
+    suffix = uuid4().hex
+    email = f"invite-{suffix}@example.test"
+    issuer = "https://issuer.example.test"
+    subject = f"concurrent-invite-{suffix}"
+    token = uuid4().hex + uuid4().hex
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    # Seed an isolated company, branch, invited identity, and pending invitation.
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO app_users (display_name, email) VALUES (%s, %s) RETURNING id",
+                ("Concurrency Test Owner", f"owner-{suffix}@example.test"),
+            )
+            owner_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO companies (legal_name, status) VALUES (%s, 'active') RETURNING id",
+                (f"Concurrency Test Company {suffix}",),
+            )
+            company_id = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO branches (company_id, branch_code, branch_name, status)
+                   VALUES (%s, %s, 'Concurrency Branch', 'active') RETURNING id""",
+                (company_id, f"CC-{suffix[:12]}"),
+            )
+            branch_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO app_users (display_name, email, status) VALUES (%s, %s, 'active') RETURNING id",
+                ("Concurrency Invitee", email),
+            )
+            invitee_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO auth_identities (user_id, issuer, subject) VALUES (%s, %s, %s)",
+                (invitee_id, issuer, subject),
+            )
+            cur.execute(
+                """INSERT INTO member_invitations
+                   (company_id, email, role, token_hash, status, invited_by, expires_at)
+                   VALUES (%s, %s, 'manager', %s, 'pending', %s, now() + interval '1 day')
+                   RETURNING id""",
+                (company_id, email, token_hash, owner_id),
+            )
+            invitation_id = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO member_invitation_branches (company_id, invitation_id, branch_id)
+                   VALUES (%s, %s, %s)""",
+                (company_id, invitation_id, branch_id),
+            )
+
+    start = Barrier(2)
+
+    def accept_once():
+        start.wait(timeout=10)
+
+        def connect_db(*args, **kwargs):
+            # Each worker opens an independent PostgreSQL connection/transaction.
+            return psycopg.connect(dsn, **kwargs)
+
+        try:
+            accepted = service.accept_invitation(
+                token=token,
+                issuer=issuer,
+                subject=subject,
+                verified_email=email,
+                connect=connect_db,
+            )
+            return ("accepted", accepted)
+        except service.InvitationAcceptanceConflict:
+            return ("conflict", None)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: accept_once(), range(2)))
+
+    assert sorted(result for result, _ in outcomes) == ["accepted", "conflict"]
+    accepted = next(value for result, value in outcomes if result == "accepted")
+    assert accepted.company_id == str(company_id)
+    assert accepted.role == "manager"
+    assert accepted.assigned_branch_ids == (str(branch_id),)
+
+    # Verify persisted state after both independent transactions have finished.
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT status, accepted_by FROM member_invitations WHERE id=%s", (invitation_id,))
+            invitation_status, accepted_by = cur.fetchone()
+            assert invitation_status == "accepted"
+            assert str(accepted_by) == str(invitee_id)
+
+            cur.execute(
+                "SELECT count(*) FROM company_memberships WHERE company_id=%s AND user_id=%s",
+                (company_id, invitee_id),
+            )
+            assert cur.fetchone()[0] == 1
+
+            cur.execute(
+                """SELECT count(*) FROM branch_memberships bm
+                   JOIN company_memberships cm ON cm.id=bm.membership_id
+                   WHERE cm.company_id=%s AND cm.user_id=%s AND bm.branch_id=%s""",
+                (company_id, invitee_id, branch_id),
+            )
+            assert cur.fetchone()[0] == 1
+
+            cur.execute(
+                """SELECT count(*) FROM invitation_events
+                   WHERE invitation_id=%s AND action='accepted'""",
+                (invitation_id,),
+            )
+            assert cur.fetchone()[0] == 1
