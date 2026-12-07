@@ -108,3 +108,28 @@ def test_acceptance_locks_invitation_and_company_before_checking_pending_status(
     lock_query = cursor.executed[0]
     assert lock_query.startswith("select i.id")
     assert "for update of i, c" in lock_query
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"token": ""},
+        {"issuer": " "},
+        {"subject": ""},
+        {"verified_email": " "},
+    ],
+)
+def test_blank_acceptance_credentials_are_rejected_before_database_access(overrides):
+    arguments = {
+        "token": "c" * 32,
+        "issuer": "https://issuer.example",
+        "subject": "subject-3",
+        "verified_email": "staff@example.com",
+    }
+    arguments.update(overrides)
+
+    def unexpected_connection(*args, **kwargs):
+        pytest.fail("database must not be opened for invalid credentials")
+
+    with pytest.raises(service.InvitationAcceptanceDenied):
+        service.accept_invitation(**arguments, connect=unexpected_connection)
