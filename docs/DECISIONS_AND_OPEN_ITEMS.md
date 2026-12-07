@@ -2,6 +2,8 @@
 
 This file distinguishes confirmed requirements from recommendations and unresolved implementation choices.
 
+> **Priority note:** Section 1 and Section 6 contain the latest local-first decision. Older proposed defaults and open items below that assume a hosted backend, server-enforced roles, live sync, or provider-hosted authentication are historical and do not override that decision. Current baseline: per-device local database, encrypted Google Drive backup only, GitHub Pages static hosting, no paid hosting/cloud DB.
+
 ## 1. Confirmed by the user
 
 | Topic | Confirmed direction |
