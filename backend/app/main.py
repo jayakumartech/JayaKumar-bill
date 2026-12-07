@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory
+from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates
 from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
