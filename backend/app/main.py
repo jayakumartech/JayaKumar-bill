@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates, member_invitations, invitation_acceptance
+from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates, member_invitations, invitation_acceptance, invitation_revocation
 from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
@@ -242,6 +242,28 @@ async def create_company_invitation(company_id: str, payload: MemberInvitationIn
     )
 
 
+
+
+@app.post("/api/v1/companies/{company_id}/invitations/{invitation_id}/revoke",
+          tags=["invitations"])
+async def revoke_company_invitation(company_id: str, invitation_id: str,
+                                    claims: dict = Depends(require_authenticated_user)):
+    """Revoke a still-pending invitation; authority is resolved from PostgreSQL."""
+    try:
+        result = invitation_revocation.revoke_invitation(
+            company_id=company_id, invitation_id=invitation_id,
+            issuer=claims["iss"], subject=claims["sub"],
+        )
+    except invitation_revocation.InvitationRevocationNotConfigured:
+        raise HTTPException(status_code=503, detail="invitation_database_not_configured") from None
+    except invitation_revocation.InvitationRevocationDenied:
+        raise HTTPException(status_code=403, detail="invitation_revocation_forbidden") from None
+    except invitation_revocation.InvitationRevocationNotFound:
+        raise HTTPException(status_code=404, detail="invitation_not_found") from None
+    except invitation_revocation.InvitationRevocationConflict:
+        raise HTTPException(status_code=409, detail="invitation_not_pending_or_expired") from None
+    return {"invitation_id": result.invitation_id, "company_id": result.company_id,
+            "email": result.email, "role": result.role, "status": result.status}
 
 @app.post("/api/v1/invitations/accept", response_model=InvitationAcceptResponse,
           tags=["invitations"])
