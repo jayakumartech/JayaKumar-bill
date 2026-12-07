@@ -1,8 +1,9 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), today=()=>new Date().toISOString().slice(0,10);
-let db, lines=[];
+let db, lines=[], lastSavedDb=null;
 function blank(){return JKStorage.blankState()}
-async function save(){try{await JKStorage.save(db);renderAll();return true}catch(error){console.error('Local save failed',error);toast('சேமிக்க முடியவில்லை. Browser storage அனுமதியைச் சரிபார்க்கவும்.');return false}}
+function cloneState(value){return JSON.parse(JSON.stringify(value))}
+async function save(){try{await JKStorage.save(db);lastSavedDb=cloneState(db);renderAll();return true}catch(error){console.error('Local save failed',error);if(lastSavedDb){db=cloneState(lastSavedDb);renderAll();renderBillSelectors()}toast('சேமிக்க முடியவில்லை. கடைசியாகச் சேமித்த தரவு மீட்டெடுக்கப்பட்டது. Browser storage அனுமதியைச் சரிபார்க்கவும்.');return false}}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2300)}
 const pages={dashboard:'Dashboard',billing:'பில் போட',products:'பொருட்கள்',customers:'வாடிக்கையாளர்கள்',stock:'Stock',reports:'அறிக்கைகள்',settings:'அமைப்புகள்'};
@@ -35,7 +36,7 @@ $('saveSettingsBtn').onclick=async()=>{db.settings={name:$('storeName').value.tr
 $('backupBtn').onclick=()=>download('jayakumar-bill-backup-'+today()+'.json',JSON.stringify(db,null,2),'application/json');
 $('exportBtn').onclick=()=>{const rows=[['Invoice','Date','Customer','Subtotal','Discount','Total','Payment'],...db.invoices.map(i=>[i.number,i.date,i.customer,i.subtotal,i.discount,i.total,i.payment])];download('sales-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv')};
 function download(name,data,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
-$('restoreInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.products||!d.customers||!d.invoices||!d.settings)throw Error();if(confirm('தற்போதைய தரவு மாற்றப்பட்டு backup தரவு ஏற்றப்படும். தொடரவா?')){await JKStorage.save(d);db=d;renderAll();toast('Backup restore செய்யப்பட்டது')}}catch{toast('சரியான backup JSON கோப்பு அல்ல')}e.target.value=''};
+$('restoreInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.products||!d.customers||!d.invoices||!d.settings)throw Error();if(confirm('தற்போதைய தரவு மாற்றப்பட்டு backup தரவு ஏற்றப்படும். தொடரவா?')){await JKStorage.save(d);db=d;lastSavedDb=cloneState(d);lines=[];renderAll();renderBillSelectors();toast('Backup restore செய்யப்பட்டது')}}catch{toast('சரியான backup JSON கோப்பு அல்ல')}e.target.value=''};
 $('clearDataBtn').onclick=async()=>{if(confirm('உறுதியாக எல்லா தரவையும் அழிக்கவா? முதலில் backup எடுத்துள்ளீர்களா?')){db=blank();lines=[];if(await save())toast('தரவு அழிக்கப்பட்டது')}};
-JKStorage.load().then(state=>{db=state;renderAll();renderBillSelectors()}).catch(error=>{console.error('Local database initialization failed',error);toast('உள்ளூர் தரவைத் திறக்க முடியவில்லை. Browser storage அனுமதியைச் சரிபார்க்கவும்.')});
+document.body.inert=true;JKStorage.load().then(state=>{db=state;lastSavedDb=cloneState(state);renderAll();renderBillSelectors();document.body.inert=false}).catch(error=>{console.error('Local database initialization failed',error);toast('உள்ளூர் தரவைத் திறக்க முடியவில்லை. Browser storage அனுமதியைச் சரிபார்க்கவும்.');document.body.inert=true});
 })();
