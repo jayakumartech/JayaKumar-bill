@@ -1,7 +1,7 @@
 import pytest
 
 from app.authorization import (
-    AccessContext, AuthorizationDenied, BusinessRole, Permission,
+    AccessContext, AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS,
     require_active_membership, require_branch_access, require_permission,
 )
 
@@ -54,3 +54,14 @@ def test_custom_roles_are_not_implicitly_granted():
     # Unknown role strings cannot be converted to BusinessRole.
     with pytest.raises(ValueError):
         BusinessRole("super_admin")
+
+
+@pytest.mark.parametrize("role", list(BusinessRole))
+@pytest.mark.parametrize("permission", list(Permission))
+def test_every_role_permission_pair_matches_explicit_allowlist(role, permission):
+    """Authorization is an explicit allowlist: no role gains implicit permissions."""
+    if permission in ROLE_PERMISSIONS[role]:
+        require_permission(context(role), permission)
+    else:
+        with pytest.raises(AuthorizationDenied, match="permission_denied"):
+            require_permission(context(role), permission)
