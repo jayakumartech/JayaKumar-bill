@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates, member_invitations, invitation_acceptance, invitation_revocation
+from app import company_approval, company_registration, identity_provisioning, db_authorization, branch_management, member_directory, member_updates, member_invitations, invitation_acceptance, invitation_revocation, invitation_directory
 from app.authorization import AuthorizationDenied, BusinessRole, Permission, ROLE_PERMISSIONS, require_permission
 from app.auth import require_authenticated_user
 from app.config import settings
@@ -71,6 +71,21 @@ class MemberInvitationResponse(BaseModel):
     expires_at: str
     invitation_token: str
 
+
+
+class InvitationDirectoryItem(BaseModel):
+    invitation_id: str
+    email: str
+    role: str
+    status: str
+    expires_at: str
+    created_at: str
+    branch_ids: list[str]
+
+
+class InvitationDirectoryResponse(BaseModel):
+    company_id: str
+    invitations: list[InvitationDirectoryItem]
 
 class InvitationAcceptInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -214,6 +229,30 @@ async def list_company_members(company_id: str,
             assigned_branch_ids=list(item.assigned_branch_ids),
         ) for item in members
     ])
+
+
+
+@app.get("/api/v1/companies/{company_id}/invitations",
+         response_model=InvitationDirectoryResponse, tags=["invitations"])
+async def list_company_invitations(company_id: str,
+                                   claims: dict = Depends(require_authenticated_user)):
+    """List invitations; Owner sees all roles, Admin cannot view Admin invitations."""
+    try:
+        items = invitation_directory.list_invitations(
+            company_id=company_id, issuer=claims["iss"], subject=claims["sub"],
+        )
+    except invitation_directory.InvitationDirectoryNotConfigured:
+        raise HTTPException(status_code=503, detail="invitation_database_not_configured") from None
+    except invitation_directory.InvitationDirectoryDenied:
+        raise HTTPException(status_code=403, detail="owner_or_admin_required") from None
+    return InvitationDirectoryResponse(
+        company_id=company_id,
+        invitations=[InvitationDirectoryItem(
+            invitation_id=item.invitation_id, email=item.email, role=item.role,
+            status=item.status, expires_at=item.expires_at,
+            created_at=item.created_at, branch_ids=list(item.branch_ids),
+        ) for item in items],
+    )
 
 
 @app.post("/api/v1/companies/{company_id}/invitations",
