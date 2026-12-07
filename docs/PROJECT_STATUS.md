@@ -10,8 +10,8 @@ This document records repository facts verified against the current `main` branc
 ## 1. Current repository baseline
 
 - The repository contains a static web client, PWA manifest/service-worker shell, a FastAPI backend foundation, draft PostgreSQL migrations, API documentation, and automated checks.
-- The latest reviewed commit is `b061a134a030230a05fcd32c99c2e3b5a560768a` (PostgreSQL company/branch/member security and audit tests; fixed member-directory SQL alias).
-- The Backend checks workflow for that commit completed successfully, including backend unit/API tests and the PostgreSQL 16 migration/integration job. The latest integration batch verified tenant isolation, manager directory denial, membership role/branch updates and audit rows, foreign-branch rejection without mutation, branch lifecycle audit rows, foreign-branch deactivation denial, and last-active-branch protection.
+- The latest reviewed commit before the local-first decision was `1787bdf578e26187417cecf56d84ab1b0f3b2344` (documentation and verified CI status).
+- The Backend checks workflow for that commit completed successfully, including backend unit/API tests and the PostgreSQL 16 migration/integration job. GitHub Pages deployment also completed successfully. The latest integration batch verified tenant isolation, manager directory denial, membership role/branch updates and audit rows, foreign-branch rejection without mutation, branch lifecycle audit rows, foreign-branch deactivation denial, and last-active-branch protection.
 - GitHub Pages is enabled for the repository. A successful static-site deployment does not mean the API or database is deployed.
 
 ## 2. Implemented backend foundation
@@ -66,3 +66,17 @@ When this phase begins, Product, Customer, and Supplier entry fields must be sea
 ## 6. Completion rule
 
 A module is complete only after its database schema, API, authorization, UI integration, offline behavior where required, audit behavior, tests, and relevant device/release checks are demonstrated. A passing unit-test workflow or a deployed static page alone is not a 100% completion claim.
+
+
+## 7. User-confirmed local-first architecture (2026-12-07)
+
+- Decision: local database on each device; Google Drive encrypted backup/restore only; no paid hosting and no cloud database.
+- Android target: Room + Android Keystore + WorkManager.
+- Web/PWA target: IndexedDB + WebCrypto; GitHub Pages serves static files only.
+- Existing FastAPI/PostgreSQL code is preserved as an optional future self-hosted backend, not a required runtime.
+- Backup/restore is not live synchronization. Central invitations, SMS OTP, remote logout, central login history, and centrally enforced roles require a trusted server and are not available in the local-only baseline.
+- Authentication & Session Security phase has started with an architecture/security boundary document. No session implementation is claimed complete.
+
+## 8. Current authentication/session phase
+
+See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md. The next implementation work is device-local unlock, encryption-key protection, lock lifecycle, and encrypted backup identity boundaries. Do not implement fake server-side refresh sessions or remote revocation without a trusted server and persistent session store.
