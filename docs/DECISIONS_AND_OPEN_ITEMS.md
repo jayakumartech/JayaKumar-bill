@@ -9,8 +9,8 @@ This file distinguishes confirmed requirements from recommendations and unresolv
 | Repository | One repository; use main branch only |
 | Product | JayaKumar Bill |
 | Platforms | Android native + website + PWA |
-| Connectivity | Offline-first; automatic and manual sync |
-| Authentication | Google + mobile OTP |
+| Connectivity | Local-first per-device database; Google Drive encrypted backup/restore only; no live cross-device sync |
+| Authentication | Local app unlock; optional Google identity/Drive authorization; SMS OTP excluded from no-paid baseline |
 | 2FA | Mandatory Owner/Admin; optional for others |
 | Company model | Multi-company |
 | Branches | One company, multiple branches |
@@ -39,7 +39,7 @@ This file distinguishes confirmed requirements from recommendations and unresolv
 | Notification channels | In-app + push + WhatsApp |
 | Notification permissions | Role-based |
 | Daily summary | 9:00 PM tentatively discussed |
-| Security | Device management, remote logout, login history, failed-login alerts, audit |
+| Security | Local device lock and local audit; remote logout/central login history unavailable without trusted server |
 | Import | Excel + CSV + PDF + supported legacy migration |
 | Export | Excel + PDF + CSV |
 | Languages | Tamil + English |
@@ -57,9 +57,9 @@ This file distinguishes confirmed requirements from recommendations and unresolv
 
 - Modular monolith backend before microservices.
 - Transactional relational database.
-- Server-authoritative invoice numbering and financial posting.
+- Device-local transactional invoice numbering and financial posting, with legal/operational review before release.
 - Append-only ledgers for stock and accounting events.
-- Local database + durable outbox on each offline-capable client.
+- Independent local database per device; backup/restore is not synchronization.
 - Idempotent sync writes and optimistic concurrency.
 - Separate staging and production environments.
 - Independent backend backups in addition to Google Drive exports.
@@ -148,3 +148,10 @@ Do not start production application code until:
 7. A phased MVP/release plan is agreed.
 
 The user has authorized direct progression on project preparation. This does not authorize spending money, creating paid provider accounts, exposing credentials, or deploying a public production service without an explicit confirmation at that point.
+
+
+## 6. Locked local-first decision (2026-12-07)
+
+The user's latest decision is local database + Google Drive backup + no paid hosting. Android Room and Web/PWA IndexedDB are the local data stores. GitHub Pages serves static assets only. Google Drive stores encrypted backup archives, not live business data. The existing FastAPI/PostgreSQL code is preserved as an optional future self-hosted backend foundation, not a required runtime.
+
+Consequences: no live multi-device synchronization, central user/role enforcement, server-issued invitations, SMS OTP, remote logout, or central login history in the selected baseline. Google sign-in is optional identity/Drive authorization, not a source of company permissions. If these capabilities become mandatory, a trusted local-network server or hosted backend is required and must be separately approved. See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md.
