@@ -258,6 +258,62 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
             cur.execute("SELECT role FROM company_memberships WHERE id=%s", (membership_id,))
             assert cur.fetchone()[0] == "manager"
 
+    # Owners cannot edit their own membership; admins cannot grant admin.
+    from app.member_updates import MemberUpdateDenied, update_member
+
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO app_users (display_name, email)
+                VALUES ('Integration Admin', 'admin@example.test')
+                RETURNING id
+            """)
+            admin_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO auth_identities (user_id, issuer, subject)
+                VALUES (%s, 'https://issuer.example.test', 'admin-subject')
+            """, (admin_id,))
+            cur.execute("""
+                INSERT INTO company_memberships (company_id, user_id, role, status)
+                VALUES (%s, %s, 'admin', 'active')
+            """, (company_id, admin_id))
+            cur.execute("""
+                INSERT INTO app_users (display_name, email)
+                VALUES ('Integration Staff', 'staff@example.test')
+                RETURNING id
+            """)
+            staff_id = cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO company_memberships (company_id, user_id, role, status)
+                VALUES (%s, %s, 'billing_staff', 'active')
+                RETURNING id
+            """, (company_id, staff_id))
+            staff_membership_id = cur.fetchone()[0]
+
+    with pytest.raises(MemberUpdateDenied, match="cannot_edit_own_membership"):
+        update_member(
+            company_id=str(company_id), membership_id=str(membership_id),
+            issuer="https://issuer.example.test", subject="owner-subject",
+            new_role="accountant", branch_ids=[str(active_branch_id)],
+            connect=connect_db,
+        )
+
+    with pytest.raises(MemberUpdateDenied, match="admin_cannot_manage_admin_or_grant_admin"):
+        update_member(
+            company_id=str(company_id), membership_id=str(staff_membership_id),
+            issuer="https://issuer.example.test", subject="admin-subject",
+            new_role="admin", branch_ids=[str(active_branch_id)],
+            connect=connect_db,
+        )
+
+    with pytest.raises(MemberUpdateDenied, match="owner_membership_requires_ownership_transfer"):
+        update_member(
+            company_id=str(company_id), membership_id=str(membership_id),
+            issuer="https://issuer.example.test", subject="owner-subject",
+            new_role="manager", branch_ids=[str(active_branch_id)],
+            connect=connect_db,
+        )
+
     # A valid identity in one company must not gain access by changing company_id.
     with psycopg.connect(dsn, autocommit=True) as conn:
         with conn.cursor() as cur:
