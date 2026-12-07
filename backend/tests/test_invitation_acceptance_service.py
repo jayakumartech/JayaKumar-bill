@@ -82,3 +82,29 @@ def test_already_accepted_invitation_token_cannot_be_replayed():
         q.startswith(("insert ", "update ", "delete "))
         for q in cursor.executed
     )
+
+
+def test_acceptance_locks_invitation_and_company_before_checking_pending_status():
+    now = datetime.now(timezone.utc)
+    cursor = FakeCursor((
+        "invite-id", "company-id", "staff@example.com", "manager",
+        "pending", now + timedelta(days=1), "active",
+    ))
+
+    # A matching identity is not needed: this test verifies the first
+    # database operation takes a row lock before reading mutable invite state.
+    with pytest.raises((service.InvitationAcceptanceDenied,
+                        service.InvitationAcceptanceConflict,
+                        service.InvitationAcceptanceNotFound)):
+        service.accept_invitation(
+            token="b" * 32,
+            issuer="https://issuer.example",
+            subject="subject-2",
+            verified_email="wrong@example.com",
+            connect=lambda *args, **kwargs: FakeConnection(cursor),
+        )
+
+    assert cursor.executed
+    lock_query = cursor.executed[0]
+    assert lock_query.startswith("select i.id")
+    assert "for update of i, c" in lock_query
