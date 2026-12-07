@@ -2,6 +2,8 @@
 
 **Status:** Proposed architecture; technology vendors/frameworks are not yet selected.
 
+> **Current architecture override (2026-12-07):** Sections below describe an earlier shared-backend design. The user has since confirmed local-first operation: IndexedDB on web/PWA, planned Room on Android, GitHub Pages static hosting, and Google Drive encrypted backup/restore only. No required API server, cloud database, live sync, central sessions, or paid hosting. Existing FastAPI/PostgreSQL code is preserved as optional future self-hosted/LAN foundation. The local-first decision in Section 13 and `docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md` take precedence wherever earlier sections conflict.
+
 ## 1. Architectural direction
 
 Use a modular, API-first, offline-first architecture with three clients sharing one authoritative backend:
