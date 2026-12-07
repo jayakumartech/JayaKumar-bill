@@ -42,13 +42,12 @@ class FakeConnection:
         return self.fake_cursor
 
 
-def test_expired_invitation_is_rejected_without_attempting_rolled_back_update(monkeypatch):
+def test_expired_invitation_is_rejected_without_attempting_rolled_back_update():
     now = datetime.now(timezone.utc)
     cursor = FakeCursor((
         "invite-id", "company-id", "staff@example.com", "manager",
         "pending", now - timedelta(seconds=1), "active",
     ))
-    monkeypatch.setattr(service.settings, "database_url", "postgresql://test")
     with pytest.raises(service.InvitationAcceptanceConflict):
         service.accept_invitation(
             token="a" * 32,
