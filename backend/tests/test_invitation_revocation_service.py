@@ -107,3 +107,17 @@ def test_admin_cannot_revoke_expired_invitation():
         )
 
     assert not any(q.startswith("update member_invitations") for q in cursor.executed)
+
+
+def test_revocation_rejects_blank_identity_before_database_access():
+    def unexpected_connection(*args, **kwargs):
+        pytest.fail("database must not be opened for blank identity")
+
+    with pytest.raises(service.InvitationRevocationDenied):
+        service.revoke_invitation(
+            company_id="company-1",
+            invitation_id="invite-1",
+            issuer="https://issuer.example",
+            subject=" ",
+            connect=unexpected_connection,
+        )
