@@ -46,7 +46,7 @@ The decision service verifies the caller's identity mapping and active platform-
 `app/identity_provisioning.py` creates an internal user and identity mapping from verified OIDC issuer/subject claims. It is server-only and must never accept arbitrary client-supplied identity claims. Google login, OTP, account linking and 2FA are not yet configured.
 
 ## Authorization and production status
-Role and branch authorization primitives exist, but business APIs do not yet load database memberships or enforce them. No production database/provider is configured; migrations 001 and 002 have not been applied. Tests use fake database cursors and API dependency overrides; no live PostgreSQL integration test has run. No production readiness or live registration is claimed. Do not commit secrets.
+Role and branch authorization primitives and company/member/branch administration APIs exist. Production database/provider configuration is not complete and production migrations have not been applied. GitHub Actions runs the migration chain and real PostgreSQL 16 integration tests against an ephemeral CI database, including tenant/branch authorization, member update/audit behavior, branch lifecycle/audit behavior, and concurrent invitation acceptance. This is CI verification only, not a production database deployment. No production readiness or live registration is claimed. Do not commit secrets.
 
 
 ### Company access endpoint
@@ -61,7 +61,7 @@ Owner branch scope is company-wide. Other roles receive only their active branch
 - `POST /api/v1/companies/{company_id}/branches`: creates an active branch. Only an active company Owner or Admin can perform this action; role and identity are resolved from the verified token and database membership, never request fields.
 - `POST /api/v1/companies/{company_id}/branches/{branch_id}/deactivate`: deactivates a branch; the last active branch cannot be deactivated.
 
-Migration draft `003_branch_management.sql` adds branch lifecycle audit events. Creation/deactivation and audit insertion run in one database transaction. Company row locking serializes lifecycle actions to protect the last-active-branch rule. These endpoints require migrations 001–003 and a configured PostgreSQL database; no live database integration has been performed.
+Migration draft `003_branch_management.sql` adds branch lifecycle audit events. Creation/deactivation and audit insertion run in one database transaction. Company row locking serializes lifecycle actions to protect the last-active-branch rule. These endpoints require migrations 001–003. Their SQL and audit behavior are exercised in the ephemeral PostgreSQL 16 integration job in GitHub Actions; no production database is configured.
 
 
 ### Member invitations
