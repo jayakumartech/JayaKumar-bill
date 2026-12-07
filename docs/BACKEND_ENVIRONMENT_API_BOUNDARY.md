@@ -259,3 +259,8 @@ Before any production connection:
 | Production deployment | Not started |
 
 **Next engineering step:** define the API contract for the first vertical slice: company registration, owner membership, branch creation, and product catalogue read/write. Keep it as a reviewed specification before writing application code.
+
+
+## 9. Superseding local-first decision
+
+The user selected local database + encrypted Google Drive backup only + no paid hosting. The hosted/shared API boundary described above is not the current production architecture. GitHub Pages serves static assets; Android Room and web/PWA IndexedDB are independent local sources of truth. The existing FastAPI/PostgreSQL code is preserved as optional future self-hosted/LAN mode only. Do not deploy or connect it as a required service without a new explicit decision. See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md.
