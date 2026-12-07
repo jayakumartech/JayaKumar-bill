@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('#companyNameSide')).toHaveText('என் கடை');
   await page.evaluate(async () => {
     localStorage.clear();
     await new Promise((resolve, reject) => {
