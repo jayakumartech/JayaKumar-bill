@@ -27,7 +27,17 @@ def normalize_email(value: str) -> str:
     if len(email) > 320 or email.count("@") != 1 or any(ch.isspace() for ch in email):
         raise ValueError("valid_email_required")
     local, domain = email.split("@")
-    if not local or not domain or "." not in domain or domain.startswith(".") or domain.endswith("."):
+    if (
+        not local
+        or not domain
+        or local.startswith(".")
+        or local.endswith(".")
+        or ".." in local
+        or "." not in domain
+        or domain.startswith(".")
+        or domain.endswith(".")
+        or ".." in domain
+    ):
         raise ValueError("valid_email_required")
     return email
 
