@@ -1,5 +1,6 @@
 """Transactional, audited revocation of pending member invitations."""
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Callable
 
 import psycopg
@@ -72,7 +73,7 @@ def revoke_invitation(*, company_id: str, invitation_id: str, issuer: str,
             email, invited_role, invite_status, expires_at, company_status = invitation
             if company_status != "active":
                 raise InvitationRevocationConflict()
-            if invite_status != "pending" or expires_at <= __import__("datetime").datetime.now(__import__("datetime").timezone.utc):
+            if invite_status != "pending" or expires_at <= datetime.now(timezone.utc):
                 raise InvitationRevocationConflict()
             if actor_role == "admin" and invited_role == "admin":
                 raise InvitationRevocationDenied()
