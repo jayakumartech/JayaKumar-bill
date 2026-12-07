@@ -131,7 +131,8 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
         return
 
     from app.authorization import (
-        AuthorizationDenied, BusinessRole, require_branch_access,
+        AccessContextNotFound, AuthorizationDenied, BusinessRole, Permission,
+        require_branch_access, require_permission,
     )
     from app.db_authorization import load_access_context
 
@@ -202,6 +203,36 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
     require_branch_access(manager_access.context, str(active_branch_id))
     with pytest.raises(AuthorizationDenied, match="branch_access_denied"):
         require_branch_access(manager_access.context, str(inactive_branch_id))
+    with pytest.raises(AuthorizationDenied, match="permission_denied"):
+        require_permission(manager_access.context, Permission.USERS_MANAGE)
+
+    # A valid identity in one company must not gain access by changing company_id.
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO companies (legal_name, status)
+                VALUES ('Authorization Other Company', 'active')
+                RETURNING id
+            """)
+            other_company_id = cur.fetchone()[0]
+    with pytest.raises(AccessContextNotFound, match="active_company_membership_required"):
+        load_access_context(
+            issuer="https://issuer.example.test", subject="manager-subject",
+            company_id=str(other_company_id), connect=connect_db,
+        )
+
+    # Suspended memberships must no longer produce an authorization context.
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE company_memberships SET status='suspended'
+                WHERE id=%s
+            """, (membership_id,))
+    with pytest.raises(AccessContextNotFound, match="active_company_membership_required"):
+        load_access_context(
+            issuer="https://issuer.example.test", subject="manager-subject",
+            company_id=str(company_id), connect=connect_db,
+        )
 
     owner_access = load_access_context(
         issuer="https://issuer.example.test", subject="owner-subject",
