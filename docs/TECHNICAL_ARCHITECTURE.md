@@ -218,3 +218,12 @@ Use migration scripts, environment-specific secrets, automated checks, health ch
 - UI tests: Android screen sizes, browser, PWA, Tamil text, printing.
 - Load tests: multi-company and branch workloads.
 - Security tests: authentication, OTP throttling, session revocation, file access, injection, and authorization bypass.
+
+
+## 13. Locked local-first decision (2026-12-07; supersedes conflicting earlier shared-backend assumptions)
+
+The user selected local database + Google Drive encrypted backup/restore only + no paid hosting and no cloud database. Android Room and Web/PWA IndexedDB are independent local sources of truth. GitHub Pages serves static web/PWA assets only. Google Drive stores encrypted backup archives; it is not a live database or synchronization service. The existing FastAPI/PostgreSQL code is preserved as an optional future self-hosted/LAN backend foundation, not a required runtime.
+
+Consequences: no live cross-device synchronization, centrally enforced multi-user roles, server-issued invitations, SMS OTP, remote logout, or central login history in the selected baseline. Google sign-in is optional identity/Drive authorization, not proof of company membership or permissions. If live collaboration or remote revocation becomes mandatory, a trusted local-network server or hosted backend is required and needs a separate explicit decision.
+
+Android target: Kotlin + Jetpack Compose + Room + Android Keystore + WorkManager. Web/PWA target: IndexedDB + WebCrypto + service worker for static assets. See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md for the security boundary and exit criteria.
