@@ -6,6 +6,9 @@
 
 ## 1. Delivery principles
 
+> **Architecture override (2026-12-07):** The user's confirmed local-first decision supersedes earlier shared-backend, central authorization, server invoice numbering, and sync assumptions in this historical roadmap. Current runtime is local IndexedDB on web/PWA and planned Room on Android; Google Drive is encrypted backup only. No paid host, cloud database, live sync, or required API server. See `docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md`.
+
+
 - Build a secure foundation before business features.
 - Deliver vertical slices that can be tested end to end.
 - Do not label a module complete because its screen exists; database, API, permissions, offline behavior, audit, and tests must work.
