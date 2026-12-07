@@ -243,7 +243,7 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
 
     with pytest.raises(ValueError, match="branch_not_active_or_not_in_company"):
         update_member(
-            company_id=str(company_id), membership_id=str(owner_membership_id),
+            company_id=str(company_id), membership_id=str(membership_id),
             issuer="https://issuer.example.test", subject="owner-subject",
             new_role="accountant", branch_ids=[str(foreign_branch_id)],
             connect=connect_db,
@@ -297,7 +297,7 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
 
     with pytest.raises(MemberUpdateDenied, match="cannot_edit_own_membership"):
         update_member(
-            company_id=str(company_id), membership_id=str(membership_id),
+            company_id=str(company_id), membership_id=str(owner_membership_id),
             issuer="https://issuer.example.test", subject="owner-subject",
             new_role="accountant", branch_ids=[str(active_branch_id)],
             connect=connect_db,
