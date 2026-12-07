@@ -13,6 +13,7 @@ async function resetWorkspace(page) {
     });
   });
   await page.reload();
+  await expect(page.locator('#companyNameSide')).toHaveText('என் கடை');
 }
 
 test.beforeEach(async ({ page }) => {
