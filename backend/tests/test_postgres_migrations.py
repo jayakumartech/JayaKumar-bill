@@ -1,5 +1,6 @@
 """Real PostgreSQL smoke test for the complete schema migration chain."""
 import hashlib
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
