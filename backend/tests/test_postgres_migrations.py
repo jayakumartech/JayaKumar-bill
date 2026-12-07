@@ -131,10 +131,10 @@ def test_postgres_membership_scope_uses_only_active_assigned_branches():
         return
 
     from app.authorization import (
-        AccessContextNotFound, AuthorizationDenied, BusinessRole, Permission,
+        AuthorizationDenied, BusinessRole, Permission,
         require_branch_access, require_permission,
     )
-    from app.db_authorization import load_access_context
+    from app.db_authorization import AccessContextNotFound, load_access_context
 
     with psycopg.connect(dsn, autocommit=True) as conn:
         with conn.cursor() as cur:
