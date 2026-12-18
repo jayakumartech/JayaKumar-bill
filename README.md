@@ -1,29 +1,70 @@
 # JayaKumar Bill
 
-A mobile-first, multi-company billing, inventory, and business-management platform.
+A mobile-first billing, inventory, and business-management project for small businesses, designed around a **local-first** data model.
 
-## Documentation
+> **Development status:** Early-stage development. This repository contains a working web/PWA storage foundation and an optional FastAPI backend foundation. It is not yet a production-ready billing system.
 
-**All project documentation is consolidated into one master file:**
+## Project principles
 
-[Open PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md)
+- **Local-first data:** the web/PWA uses IndexedDB; the planned Android application uses a local Room database.
+- **Backup, not cloud sync:** Google Drive is intended for encrypted backup and restore only. It is not a cloud database or a live synchronization service.
+- **Privacy and security:** company, branch, member, and role authorization must be enforced by trusted code, not client-submitted roles or permissions.
+- **No paid hosting requirement:** the baseline product is designed to work locally. The FastAPI/PostgreSQL backend is an optional future self-hosted/LAN foundation, not a required production service.
 
-This is the single source of truth for product requirements, architecture, database design, security, offline sync, API contracts, backend evaluation, proof-of-concept review, implementation roadmap, and unresolved decisions.
+## Current implementation
 
-The original topic files remain in `docs/` for traceability. New documentation updates should normally be made in `PROJECT_DOCUMENTATION.md`, not split into many small files.
+### Web/PWA
+- Static web/PWA shell and service-worker foundation.
+- IndexedDB workspace storage with versioned data and legacy-storage migration.
+- Restore-file validation work is present; encrypted backup, key recovery, and full cross-device restore workflows are not yet complete.
 
-## Repository status
+### Optional backend foundation
+- FastAPI application with verified OIDC/JWKS bearer-token validation boundary.
+- Company registration and platform approval primitives.
+- Database-backed company access resolution and role/branch authorization.
+- Branch lifecycle, member directory/update, and invitation creation/acceptance/revocation/directory APIs.
+- PostgreSQL migrations and integration tests are exercised in CI against an ephemeral test database.
 
-- Specification and proof-of-concept planning: in progress.
-- SQL proof-of-concept files: drafted; not executed against a live database.
-- Backend provider: not finalized.
-- Authentication, APIs, Android app, website/PWA: not implemented.
-- Production deployment: not started.
+**Important limits:** no production database or live identity provider is configured. The backend is not deployed as a production service and is not connected as a required dependency of the local-first client. Google login, OTP, central sessions, remote logout, and live cross-device synchronization must not be considered implemented.
 
-## Implemented backend foundation (not yet connected to a live database)\n\n- Verified-identity company registration and platform approval primitives.\n- Server-resolved company access context and fail-closed role/branch authorization.\n- Audited branch create/deactivate endpoints; the final active branch cannot be deactivated.\n- Owner/Admin-only member directory with role, membership status, and active branch assignments.\n- Audited member role and branch assignment updates; server-side Owner/Admin policy.\n- PostgreSQL migrations remain drafts; no database, live authentication provider, invitations, OTP, or member editing workflow is configured.\n\n## Development principles
+## Repository guide
 
-- One repository; use the `main` branch.
-- Mobile-first workflow; Android phone-friendly development.
-- Secure company/tenant isolation and server-side permissions.
-- Offline-first sync with safe conflict handling.
-- Financial and stock records require auditability; no unsafe hard deletes.
+- [Master project documentation](PROJECT_DOCUMENTATION.md)
+- [Backend setup and API status](backend/README.md)
+- [Local-first authentication and session-security decisions](docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md)
+- [Web application](index.html)
+- [Automated tests](tests/)
+
+## Running checks
+
+### Backend
+
+Use Python 3.12 or later:
+
+```sh
+cd backend
+python -m venv .venv
+# Activate the virtual environment for your platform
+pip install -r requirements.txt
+pytest -q
+```
+
+### Web/PWA browser tests
+
+Use Node.js 22 or later:
+
+```sh
+npm install
+npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+GitHub Actions contains separate backend/PostgreSQL integration checks and web/PWA browser checks. Check the latest workflow results before treating a change as verified.
+
+## Contributing
+
+Please open an issue to discuss substantial changes before starting implementation. Keep changes focused, include tests for behavior changes, and do not commit credentials, private customer data, production backups, or secrets.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
