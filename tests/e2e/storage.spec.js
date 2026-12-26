@@ -197,6 +197,7 @@ test('backup restore rejects incomplete product objects without crashing', async
   await page.locator('#f_price').fill('50');
   await page.locator('#f_qty').fill('3');
   await page.locator('#dialogSave').click();
+  await expect(page.locator('#productsTable')).toContainText('Safe Product');
   await page.locator('#restoreInput').setInputFiles({
     name: 'bad-record.json',
     mimeType: 'application/json',

@@ -9,10 +9,15 @@
 
   function blankState() {
     return {
-      settings: { name: 'என் கடை', phone: '', address: '' },
+      settings: { name: 'என் கடை', phone: '', address: '', gstin: '', printFormat: 'a4' },
       products: [],
       customers: [],
-      invoices: []
+      suppliers: [],
+      purchases: [],
+      expenses: [],
+      invoices: [],
+      invoiceSeq: 0,
+      security: { lockEnabled: false, lockSalt: '', lockHash: '', lockTimeoutMin: 5 }
     };
   }
 
@@ -43,9 +48,25 @@
     if (value.settings.address !== undefined && typeof value.settings.address !== 'string') {
       throw new Error('Stored workspace has invalid settings address.');
     }
+    if (value.settings.gstin !== undefined && typeof value.settings.gstin !== 'string') {
+      throw new Error('Stored workspace has invalid settings gstin.');
+    }
+    if (value.settings.printFormat !== undefined &&
+        !['a4', 'thermal80', 'thermal58'].includes(value.settings.printFormat)) {
+      throw new Error('Stored workspace has invalid print format.');
+    }
     if (value.invoiceSeq !== undefined &&
         (!Number.isInteger(value.invoiceSeq) || value.invoiceSeq < 0)) {
       throw new Error('Stored workspace has an invalid invoice sequence.');
+    }
+    if (value.security !== undefined) {
+      if (!isPlainObject(value.security) ||
+          (value.security.lockEnabled !== undefined && typeof value.security.lockEnabled !== 'boolean') ||
+          (value.security.lockSalt !== undefined && typeof value.security.lockSalt !== 'string') ||
+          (value.security.lockHash !== undefined && typeof value.security.lockHash !== 'string') ||
+          (value.security.lockTimeoutMin !== undefined && !isNonNegativeNumber(value.security.lockTimeoutMin))) {
+        throw new Error('Stored workspace has invalid security metadata.');
+      }
     }
     for (const product of value.products) {
       if (!isPlainObject(product) ||
@@ -67,6 +88,51 @@
         throw new Error('Stored workspace contains an invalid customers record.');
       }
     }
+    if (value.suppliers !== undefined) {
+      if (!Array.isArray(value.suppliers)) {
+        throw new Error('Stored workspace contains an invalid suppliers section.');
+      }
+      for (const supplier of value.suppliers) {
+        if (!isPlainObject(supplier) ||
+            typeof supplier.id !== 'string' || !supplier.id.trim() ||
+            typeof supplier.name !== 'string' || !supplier.name.trim() ||
+            (supplier.phone !== undefined && typeof supplier.phone !== 'string') ||
+            (supplier.address !== undefined && typeof supplier.address !== 'string') ||
+            (supplier.gstin !== undefined && typeof supplier.gstin !== 'string')) {
+          throw new Error('Stored workspace contains an invalid suppliers record.');
+        }
+      }
+    }
+    if (value.purchases !== undefined) {
+      if (!Array.isArray(value.purchases)) {
+        throw new Error('Stored workspace contains an invalid purchases section.');
+      }
+      for (const purchase of value.purchases) {
+        if (!isPlainObject(purchase) ||
+            typeof purchase.id !== 'string' || !purchase.id.trim() ||
+            typeof purchase.date !== 'string' || Number.isNaN(Date.parse(purchase.date)) ||
+            typeof purchase.productName !== 'string' ||
+            !isNonNegativeNumber(purchase.qty) ||
+            !isNonNegativeNumber(purchase.cost) ||
+            !isNonNegativeNumber(purchase.total)) {
+          throw new Error('Stored workspace contains an invalid purchases record.');
+        }
+      }
+    }
+    if (value.expenses !== undefined) {
+      if (!Array.isArray(value.expenses)) {
+        throw new Error('Stored workspace contains an invalid expenses section.');
+      }
+      for (const expense of value.expenses) {
+        if (!isPlainObject(expense) ||
+            typeof expense.id !== 'string' || !expense.id.trim() ||
+            typeof expense.date !== 'string' || Number.isNaN(Date.parse(expense.date)) ||
+            typeof expense.title !== 'string' || !expense.title.trim() ||
+            !isNonNegativeNumber(expense.amount)) {
+          throw new Error('Stored workspace contains an invalid expenses record.');
+        }
+      }
+    }
     for (const invoice of value.invoices) {
       if (!isPlainObject(invoice) ||
           typeof invoice.id !== 'string' || !invoice.id.trim() ||
@@ -78,7 +144,12 @@
           !isNonNegativeNumber(invoice.subtotal) ||
           !isNonNegativeNumber(invoice.discount) ||
           !isNonNegativeNumber(invoice.total) ||
-          typeof invoice.payment !== 'string') {
+          typeof invoice.payment !== 'string' ||
+          (invoice.gstRate !== undefined && !isNonNegativeNumber(invoice.gstRate)) ||
+          (invoice.taxAmount !== undefined && !isNonNegativeNumber(invoice.taxAmount)) ||
+          (invoice.paidAmount !== undefined && !isNonNegativeNumber(invoice.paidAmount)) ||
+          (invoice.status !== undefined && !['active', 'cancelled'].includes(invoice.status)) ||
+          (invoice.cancelReason !== undefined && typeof invoice.cancelReason !== 'string')) {
         throw new Error('Stored workspace contains an invalid invoices record.');
       }
       for (const item of invoice.items) {

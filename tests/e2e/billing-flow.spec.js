@@ -115,3 +115,65 @@ test('customer details can be edited', async ({ page }) => {
   await expect(page.locator('#customersTable')).toContainText('Kumar Traders');
   await expect(page.locator('#customersTable')).toContainText('9000000002');
 });
+
+test('GST calculation, Udhaar due tracking, and invoice cancel restores stock', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Mixer');
+  await page.locator('#f_price').fill('100');
+  await page.locator('#f_qty').fill('4');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#productsTable')).toContainText('Mixer');
+
+  await page.locator('[data-page="billing"]').click();
+  const id = await page.locator('#billProduct option').filter({ hasText: 'Mixer' }).getAttribute('value');
+  await page.locator('#billProduct').selectOption(id);
+  await page.locator('#billQty').fill('2');
+  await page.locator('#addLineBtn').click();
+  await page.locator('#billGst').selectOption('18');
+  await expect(page.locator('#billGrand')).toContainText('₹236.00');
+
+  await page.locator('#billPayment').selectOption('Credit / Udhaar');
+  await page.locator('#billPaidNow').fill('100');
+  await page.locator('#saveBillBtn').click();
+  await expect(page.locator('#invoiceHistory')).toContainText('பாக்கி ₹136.00');
+
+  await page.locator('[data-page="stock"]').click();
+  await expect(page.locator('#stockTable')).toContainText('2');
+
+  await page.locator('[data-page="billing"]').click();
+  await page.locator('[data-cancelinv]').first().click();
+  await page.locator('#f_reason').fill('Customer returned');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#invoiceHistory')).toContainText('Cancelled');
+
+  await page.locator('[data-page="stock"]').click();
+  await expect(page.locator('#stockTable')).toContainText('4');
+});
+
+test('purchase stock-in and expenses update stock and reports', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Plate');
+  await page.locator('#f_price').fill('50');
+  await page.locator('#f_qty').fill('2');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#productsTable')).toContainText('Plate');
+
+  await page.locator('[data-page="purchases"]').click();
+  await page.locator('#addPurchaseBtn').click();
+  await page.locator('#f_qty').fill('5');
+  await page.locator('#f_cost').fill('30');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#purchasesTable')).toContainText('₹150.00');
+
+  await page.locator('[data-page="expenses"]').click();
+  await page.locator('#addExpenseBtn').click();
+  await page.locator('#f_title').fill('Rent');
+  await page.locator('#f_amount').fill('500');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#expenseTotal')).toContainText('₹500.00');
+
+  await page.locator('[data-page="stock"]').click();
+  await expect(page.locator('#stockTable')).toContainText('7');
+});
