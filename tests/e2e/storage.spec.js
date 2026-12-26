@@ -189,3 +189,19 @@ test('invalid backup restore does not replace existing workspace', async ({ page
   await expect(page.locator('#toast')).toContainText('சரியான backup JSON கோப்பு அல்ல');
   await expect(page.locator('#productsTable')).toContainText('Keep Existing Product');
 });
+
+test('backup restore rejects incomplete product objects without crashing', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Safe Product');
+  await page.locator('#f_price').fill('50');
+  await page.locator('#f_qty').fill('3');
+  await page.locator('#dialogSave').click();
+  await page.locator('#restoreInput').setInputFiles({
+    name: 'bad-record.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ settings: {}, products: [{}], customers: [], invoices: [] }))
+  });
+  await expect(page.locator('#toast')).toContainText('சரியான backup JSON கோப்பு அல்ல');
+  await expect(page.locator('#productsTable')).toContainText('Safe Product');
+});
