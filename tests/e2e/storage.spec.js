@@ -206,3 +206,10 @@ test('backup restore rejects incomplete product objects without crashing', async
   await expect(page.locator('#toast')).toContainText('சரியான backup JSON கோப்பு அல்ல');
   await expect(page.locator('#productsTable')).toContainText('Safe Product');
 });
+
+test('reports page renders Google Drive encrypted backup controls', async ({ page }) => {
+  await page.locator('[data-page="reports"]').click();
+  await expect(page.locator('#driveConnectBtn')).toBeVisible();
+  await expect(page.locator('#driveBackupBtn')).toBeVisible();
+  await expect(page.locator('#driveRestoreBtn')).toBeVisible();
+});

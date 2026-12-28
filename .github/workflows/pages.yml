@@ -36,6 +36,7 @@ jobs:
       - name: Validate JavaScript
         run: |
           node --check assets/crypto.js
+          node --check assets/gdrive.js
           node --check assets/search.js
           node --check assets/storage.js
           node --check assets/app.js

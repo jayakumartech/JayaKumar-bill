@@ -801,6 +801,99 @@
     }
   };
 
+  // --- Google Drive Encrypted Backup (appDataFolder, in-memory token only) ---
+  function updateDriveUi() {
+    const connected = Boolean(window.JKGDrive && JKGDrive.isConnected());
+    if ($('driveDisconnectBtn')) $('driveDisconnectBtn').hidden = !connected;
+    if ($('driveConnectBtn')) $('driveConnectBtn').textContent = connected ? 'Drive இணைக்கப்பட்டது ✓' : 'Google Drive இணை';
+    if ($('driveStatusText')) {
+      $('driveStatusText').textContent = connected
+        ? 'Google Drive இணைக்கப்பட்டுள்ளது (appDataFolder). AES-GCM encrypted backup எடுக்கலாம்.'
+        : 'இணையத்தில் இணைக்கவும் — உங்கள் மறைக்கப்பட்ட appDataFolder-ல் மட்டுமே AES-GCM encrypted கோப்பு சேமிக்கப்படும். (இது live sync அல்ல.)';
+    }
+  }
+
+  if ($('driveConnectBtn')) {
+    $('driveConnectBtn').onclick = async () => {
+      try {
+        await JKGDrive.requestAccessToken();
+        updateDriveUi();
+        toast('Google Drive இணைக்கப்பட்டது');
+      } catch (err) {
+        console.error('Drive connect failed', err);
+        toast('Drive இணைக்க முடியவில்லை: ' + (err.message || 'Check popup/internet'));
+      }
+    };
+  }
+
+  if ($('driveDisconnectBtn')) {
+    $('driveDisconnectBtn').onclick = () => {
+      JKGDrive.signOut();
+      updateDriveUi();
+      toast('Google Drive துண்டிக்கப்பட்டது');
+    };
+  }
+
+  if ($('driveBackupBtn')) {
+    $('driveBackupBtn').onclick = () => {
+      dialog('Google Drive Encrypted Backup', [
+        { id: 'password', label: 'Backup Password (குறைந்தது 4 எழுத்துக்கள்)', type: 'password', required: true }
+      ], async v => {
+        if (v.password.length < 4) return toast('குறைந்தது 4 எழுத்துக்கள் தேவை');
+        try {
+          const envelope = await JKCrypto.encryptBackup(db, v.password);
+          const name = 'jayakumar-bill-' + today() + '-' + Date.now() + '.json';
+          await JKGDrive.uploadEncryptedBackup(envelope, name);
+          updateDriveUi();
+          toast('Google Drive-ல் encrypted backup சேமிக்கப்பட்டது');
+        } catch (err) {
+          console.error('Drive backup failed', err);
+          toast('Drive backup தோல்வி: ' + (err.message || 'Error'));
+        }
+      });
+    };
+  }
+
+  if ($('driveRestoreBtn')) {
+    $('driveRestoreBtn').onclick = async () => {
+      try {
+        const files = await JKGDrive.listBackups();
+        updateDriveUi();
+        if (!files.length) return toast('Google Drive-ல் backup கோப்புகள் இல்லை');
+        dialog('Google Drive Restore', [
+          {
+            id: 'fileId', label: 'Backup கோப்பைத் தேர்வு செய்க', type: 'select',
+            options: files.map(f => ({
+              value: f.id,
+              label: (f.name || 'Backup') + (f.createdTime ? ' · ' + new Date(f.createdTime).toLocaleString('en-IN') : '')
+            }))
+          },
+          { id: 'password', label: 'Backup Password உள்ளிடவும்', type: 'password', required: true }
+        ], async v => {
+          try {
+            const envelope = await JKGDrive.downloadBackup(v.fileId);
+            const decrypted = normalizeState(JKStorage.validateState(await JKCrypto.decryptBackup(envelope, v.password)));
+            if (confirm('தற்போதைய தரவு மாற்றப்பட்டு Drive backup ஏற்றப்படும். தொடரவா?')) {
+              await JKStorage.save(decrypted);
+              db = decrypted;
+              lastSavedDb = cloneState(db);
+              lines = [];
+              renderAll();
+              renderBillSelectors();
+              toast('Drive encrypted backup restore செய்யப்பட்டது');
+            }
+          } catch (err) {
+            console.error('Drive restore failed', err);
+            toast('தவறான Password அல்லது சேதமடைந்த Drive backup');
+          }
+        });
+      } catch (err) {
+        console.error('Drive list failed', err);
+        toast('Drive backup பட்டியலைப் பெற முடியவில்லை');
+      }
+    };
+  }
+
   // --- App Lock (PBKDF2-SHA256) ---
   function showLockScreen() {
     if (!db || !db.security || !db.security.lockEnabled) return;
