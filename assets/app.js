@@ -29,29 +29,39 @@
     };
     value.products = (value.products || []).map(p => ({
       ...p,
+      nameTa: String(p.nameTa ?? ''),
       sku: String(p.sku ?? ''),
+      hsn: String(p.hsn ?? ''),
+      gstRate: p.gstRate !== undefined ? Number(p.gstRate) : 0,
       price: Number(p.price),
       qty: Number(p.qty),
       min: p.min === undefined ? 0 : Number(p.min)
     }));
     value.customers = (value.customers || []).map(c => ({
       ...c,
+      nameTa: String(c.nameTa ?? ''),
       phone: String(c.phone ?? ''),
       address: String(c.address ?? '')
     }));
     value.suppliers = Array.isArray(value.suppliers) ? value.suppliers.map(sp => ({
       ...sp,
+      nameTa: String(sp.nameTa ?? ''),
       phone: String(sp.phone ?? ''),
       address: String(sp.address ?? ''),
       gstin: String(sp.gstin ?? '')
     })) : [];
-    value.purchases = Array.isArray(value.purchases) ? value.purchases : [];
+    value.purchases = Array.isArray(value.purchases) ? value.purchases.map(pr => ({
+      ...pr,
+      billNo: String(pr.billNo ?? ''),
+      payment: String(pr.payment || 'Cash'),
+      paidAmount: pr.paidAmount !== undefined ? Number(pr.paidAmount) : Number(pr.total || 0)
+    })) : [];
     value.expenses = Array.isArray(value.expenses) ? value.expenses : [];
     value.invoices = (value.invoices || []).map(inv => ({
       ...inv,
       gstRate: Number(inv.gstRate || 0),
       taxAmount: Number(inv.taxAmount || 0),
-      status: inv.status === 'cancelled' ? 'cancelled' : 'active',
+      status: ['cancelled', 'quotation'].includes(inv.status) ? inv.status : 'active',
       paidAmount: inv.paidAmount !== undefined
         ? Number(inv.paidAmount)
         : (inv.payment === 'Credit / Udhaar' ? 0 : Number(inv.total || 0))
@@ -67,13 +77,17 @@
   }
 
   function invoiceDue(inv) {
-    if (inv.status === 'cancelled') return 0;
+    if (inv.status === 'cancelled' || inv.status === 'quotation') return 0;
     return round2(Math.max(0, Number(inv.total || 0) - Number(inv.paidAmount || 0)));
+  }
+
+  function purchaseDue(pr) {
+    return round2(Math.max(0, Number(pr.total || 0) - Number(pr.paidAmount ?? pr.total ?? 0)));
   }
 
   function customerDue(customerId) {
     return round2(db.invoices
-      .filter(inv => inv.status !== 'cancelled' && inv.customerId === customerId)
+      .filter(inv => inv.status !== 'cancelled' && inv.status !== 'quotation' && inv.customerId === customerId)
       .reduce((sum, inv) => sum + invoiceDue(inv), 0));
   }
 
@@ -84,6 +98,15 @@
       if (m) max = Math.max(max, Number(m[1]));
     }
     return max + 1;
+  }
+
+  function nextQuoteNumber() {
+    let max = 0;
+    for (const inv of db.invoices) {
+      const m = /^QT-(\d+)$/.exec(inv.number || '');
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return 'QT-' + String(max + 1).padStart(4, '0');
   }
 
   function formatInvoiceNumber(seq) { return 'JB-' + String(seq).padStart(4, '0'); }
@@ -216,13 +239,18 @@
       { id: 'name', label: 'பொருள் பெயர் (English / Primary)', required: true },
       { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம் / Auto-suggest)', placeholder: 'உம்: அரிசி' },
       { id: 'sku', label: 'Product code / SKU' },
+      { id: 'hsn', label: 'HSN / SAC Code (விருப்பம்)' },
+      {
+        id: 'gstRate', label: 'GST % (பொருள் வரி)', type: 'select', value: '0',
+        options: ['0', '5', '12', '18', '28'].map(r => ({ value: r, label: r + '%' }))
+      },
       { id: 'price', label: 'விற்பனை விலை (₹)', type: 'number', min: 0, step: '0.01', required: true },
       { id: 'qty', label: 'தொடக்க இருப்பு', type: 'number', min: 0, step: '1', integer: true },
       { id: 'min', label: 'குறைந்தபட்ச இருப்பு', type: 'number', min: 0, step: '1', integer: true, value: 2 }
     ], async v => {
       const dup = JKSearch.findDuplicate(db.products, v.name, v.nameTa);
       if (dup && !confirm('இதே பெயரில் "' + JKSearch.displayLabel(dup) + '" ஏற்கனவே உள்ளது. மீண்டும் சேர்க்கவா?')) return;
-      db.products.push({ id: crypto.randomUUID(), ...v });
+      db.products.push({ id: crypto.randomUUID(), ...v, gstRate: Number(v.gstRate || 0) });
       if (await save()) toast('பொருள் சேமிக்கப்பட்டது');
     });
   }
@@ -261,29 +289,38 @@
     dialog('கொள்முதல் பதிவு (Stock-In)', [
       {
         id: 'supplierId', label: 'Supplier', type: 'select',
-        options: [{ value: '', label: 'General Supplier' }, ...db.suppliers.map(s => ({ value: s.id, label: s.name }))]
+        options: [{ value: '', label: 'General Supplier' }, ...db.suppliers.map(s => ({ value: s.id, label: JKSearch.displayLabel(s) }))]
       },
       {
         id: 'productId', label: 'பொருள்', type: 'select',
-        options: db.products.map(p => ({ value: p.id, label: p.name + ' (இருப்பு ' + p.qty + ')' }))
+        options: db.products.map(p => ({ value: p.id, label: JKSearch.displayLabel(p) + ' (இருப்பு ' + p.qty + ')' }))
       },
+      { id: 'billNo', label: 'Supplier Bill No (விருப்பம்)' },
       { id: 'qty', label: 'எண்ணிக்கை (Qty)', type: 'number', min: 1, step: '1', integer: true, required: true, value: 1 },
-      { id: 'cost', label: 'வாங்கிய விலை / unit (₹)', type: 'number', min: 0, step: '0.01', required: true }
+      { id: 'cost', label: 'வாங்கிய விலை / unit (₹)', type: 'number', min: 0, step: '0.01', required: true },
+      {
+        id: 'payment', label: 'Payment', type: 'select', value: 'Cash',
+        options: ['Cash', 'UPI', 'Bank Transfer', 'Credit / Udhaar'].map(x => ({ value: x, label: x }))
+      }
     ], async v => {
       const p = db.products.find(x => x.id === v.productId);
       if (!p) return toast('பொருள் கிடைக்கவில்லை');
       const sp = db.suppliers.find(x => x.id === v.supplierId);
+      const total = round2(v.qty * v.cost);
       p.qty = Number(p.qty) + v.qty;
       db.purchases.push({
         id: crypto.randomUUID(),
         date: new Date().toISOString(),
         supplierId: v.supplierId,
-        supplierName: sp ? sp.name : 'General Supplier',
+        supplierName: sp ? JKSearch.displayLabel(sp) : 'General Supplier',
         productId: p.id,
-        productName: p.name,
+        productName: JKSearch.displayLabel(p),
+        billNo: v.billNo || '',
         qty: v.qty,
         cost: v.cost,
-        total: round2(v.qty * v.cost)
+        total,
+        payment: v.payment,
+        paidAmount: v.payment === 'Credit / Udhaar' ? 0 : total
       });
       if (await save()) { renderBillSelectors(); toast('கொள்முதல் பதிவு செய்யப்பட்டது (+Stock)'); }
     });
@@ -311,13 +348,14 @@
 
   function renderProducts() {
     const q = $('productSearch').value;
-    const rows = db.products.filter(p => JKSearch.matchesBilingual(p, q, ['sku']));
+    const rows = db.products.filter(p => JKSearch.matchesBilingual(p, q, ['sku', 'hsn']));
     $('productTotal').textContent = rows.length + ' பொருட்கள்';
-    $('productsTable').innerHTML = rows.map(p =>
-      '<tr><td><strong>' + esc(JKSearch.displayLabel(p)) + '</strong></td><td>' + esc(p.sku || '—') + '</td><td>' + money(p.price) +
-      '</td><td>' + p.qty + '</td><td><button class="table-action" data-edit="' + esc(p.id) +
-      '">திருத்து</button> <button class="table-action del" data-delete="' + esc(p.id) + '">நீக்கு</button></td></tr>'
-    ).join('') || '<tr><td colspan="5" class="empty">பொருட்கள் இல்லை. முதலில் பொருள் சேர்க்கவும்.</td></tr>';
+    $('productsTable').innerHTML = rows.map(p => {
+      const codeParts = [p.sku, p.hsn ? 'HSN ' + p.hsn : '', p.gstRate > 0 ? p.gstRate + '%' : ''].filter(Boolean);
+      return '<tr><td><strong>' + esc(JKSearch.displayLabel(p)) + '</strong></td><td>' + esc(codeParts.join(' · ') || '—') + '</td><td>' + money(p.price) +
+        '</td><td>' + p.qty + '</td><td><button class="table-action" data-edit="' + esc(p.id) +
+        '">திருத்து</button> <button class="table-action del" data-delete="' + esc(p.id) + '">நீக்கு</button></td></tr>';
+    }).join('') || '<tr><td colspan="5" class="empty">பொருட்கள் இல்லை. முதலில் பொருள் சேர்க்கவும்.</td></tr>';
   }
 
   function renderCustomers() {
@@ -333,13 +371,18 @@
   function renderSuppliersAndPurchases() {
     $('suppliersTable').innerHTML = db.suppliers.map(s =>
       '<tr><td><strong>' + esc(JKSearch.displayLabel(s)) + '</strong></td><td>' + esc(s.phone || '—') + '</td><td>' + esc(s.gstin || '—') +
-      '</td><td><button class="table-action del" data-sdel="' + esc(s.id) + '">நீக்கு</button></td></tr>'
+      '</td><td><button class="table-action" data-sedit="' + esc(s.id) + '">திருத்து</button> <button class="table-action del" data-sdel="' + esc(s.id) + '">நீக்கு</button></td></tr>'
     ).join('') || '<tr><td colspan="4" class="empty">Suppliers இல்லை.</td></tr>';
 
-    $('purchasesTable').innerHTML = db.purchases.slice().reverse().map(pr =>
-      '<tr><td>' + new Date(pr.date).toLocaleDateString('en-IN') + '</td><td>' + esc(pr.supplierName) +
-      '</td><td>' + esc(pr.productName) + '</td><td>' + pr.qty + '</td><td>' + money(pr.total) + '</td></tr>'
-    ).join('') || '<tr><td colspan="5" class="empty">கொள்முதல் பதிவுகள் இல்லை.</td></tr>';
+    $('purchasesTable').innerHTML = db.purchases.slice().reverse().map(pr => {
+      const due = purchaseDue(pr);
+      const dueHtml = due > 0
+        ? ' <span class="badge warn">பாக்கி ' + money(due) + '</span> <button class="table-action" data-paypur="' + esc(pr.id) + '">செலுத்து</button>'
+        : '';
+      return '<tr><td>' + new Date(pr.date).toLocaleDateString('en-IN') + '</td><td>' + esc(pr.supplierName) +
+        (pr.billNo ? '<br><small class="inv-meta">Bill: ' + esc(pr.billNo) + '</small>' : '') +
+        '</td><td>' + esc(pr.productName) + '</td><td>' + pr.qty + '</td><td>' + money(pr.total) + dueHtml + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="empty">கொள்முதல் பதிவுகள் இல்லை.</td></tr>';
   }
 
   function renderExpenses() {
@@ -362,11 +405,16 @@
         { id: 'name', label: 'பெயர் (English / Primary)', value: p.name, required: true },
         { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம்)', value: p.nameTa || '' },
         { id: 'sku', label: 'Code', value: p.sku },
+        { id: 'hsn', label: 'HSN / SAC Code', value: p.hsn || '' },
+        {
+          id: 'gstRate', label: 'GST %', type: 'select', value: String(p.gstRate || 0),
+          options: ['0', '5', '12', '18', '28'].map(r => ({ value: r, label: r + '%' }))
+        },
         { id: 'price', label: 'விற்பனை விலை', type: 'number', value: p.price, min: 0, step: '0.01', required: true },
         { id: 'qty', label: 'இருப்பு', type: 'number', value: p.qty, min: 0, step: '1', integer: true },
         { id: 'min', label: 'குறைந்தபட்ச இருப்பு', type: 'number', value: p.min, min: 0, step: '1', integer: true }
       ], async v => {
-        Object.assign(p, v);
+        Object.assign(p, { ...v, gstRate: Number(v.gstRate || 0) });
         syncCartWithProducts();
         if (await save()) { renderBillSelectors(); toast('மாற்றம் சேமிக்கப்பட்டது'); }
       });
@@ -396,10 +444,38 @@
       db.customers = db.customers.filter(x => x.id !== cd);
       if (await save()) renderBillSelectors();
     }
+    const se = e.target.dataset.sedit;
+    if (se) {
+      const sp = db.suppliers.find(x => x.id === se);
+      if (!sp) return;
+      dialog('Supplier திருத்தம்', [
+        { id: 'name', label: 'பெயர் (English / Primary)', value: sp.name, required: true },
+        { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம்)', value: sp.nameTa || '' },
+        { id: 'phone', label: 'மொபைல் எண்', value: sp.phone || '' },
+        { id: 'gstin', label: 'GSTIN', value: sp.gstin || '', maxlength: 15 },
+        { id: 'address', label: 'முகவரி', value: sp.address || '' }
+      ], async v => {
+        Object.assign(sp, { ...v, gstin: v.gstin.toUpperCase() });
+        if (await save()) toast('Supplier மாற்றம் சேமிக்கப்பட்டது');
+      });
+    }
     const sd = e.target.dataset.sdel;
     if (sd && confirm('இந்த Supplier-ஐ நீக்கவா?')) {
       db.suppliers = db.suppliers.filter(x => x.id !== sd);
       await save();
+    }
+    const pp = e.target.dataset.paypur;
+    if (pp) {
+      const pr = db.purchases.find(x => x.id === pp);
+      if (!pr) return;
+      const due = purchaseDue(pr);
+      dialog('Supplier Payment', [
+        { id: 'amount', label: 'செலுத்தும் தொகை (பாக்கி: ' + money(due) + ')', type: 'number', min: 0.01, step: '0.01', required: true, value: due }
+      ], async v => {
+        if (v.amount > due + 0.001) return toast('பாக்கியை விட அதிகமாகப் பதிவு செய்ய முடியாது');
+        pr.paidAmount = round2(Math.min(pr.total, Number(pr.paidAmount || 0) + v.amount));
+        if (await save()) toast('Supplier payment பதிவு செய்யப்பட்டது');
+      });
     }
     const exd = e.target.dataset.exdel;
     if (exd && confirm('இந்த செலவுப் பதிவை நீக்கவா?')) {
@@ -444,6 +520,28 @@
         if (await save()) { renderBillSelectors(); toast('பில் ரத்து செய்யப்பட்டு Stock மீட்டெடுக்கப்பட்டது'); }
       });
     }
+    const convertId = e.target.dataset.convert;
+    if (convertId) {
+      const q = db.invoices.find(x => x.id === convertId);
+      if (!q || q.status !== 'quotation') return;
+      for (const item of q.items) {
+        const p = db.products.find(x => x.id === item.productId);
+        if (!p || p.qty < item.qty) {
+          return toast('"' + item.name + '" இருப்பில் போதுமான அளவு இல்லை');
+        }
+      }
+      if (!confirm('இந்த Quotation-ஐ விற்பனை பில்-ஆக மாற்றவா? Stock குறையும்.')) return;
+      const seq = nextInvoiceSeq();
+      for (const item of q.items) {
+        db.products.find(x => x.id === item.productId).qty -= item.qty;
+      }
+      q.number = formatInvoiceNumber(seq);
+      q.date = new Date().toISOString();
+      q.status = 'active';
+      q.paidAmount = q.payment === 'Credit / Udhaar' ? 0 : q.total;
+      db.invoiceSeq = seq;
+      if (await save()) { renderBillSelectors(); toast('Quotation பில்-ஆக மாற்றப்பட்டது'); printInvoice(q); }
+    }
   });
 
   $('productSearch').oninput = renderProducts;
@@ -467,7 +565,7 @@
     const cq = $('billCustomerSearch') ? $('billCustomerSearch').value : '';
     const pq = $('billProductSearch') ? $('billProductSearch').value : '';
     const filteredCustomers = db.customers.filter(c => JKSearch.matchesBilingual(c, cq, ['phone']));
-    const filteredProducts = db.products.filter(p => JKSearch.matchesBilingual(p, pq, ['sku']));
+    const filteredProducts = db.products.filter(p => JKSearch.matchesBilingual(p, pq, ['sku', 'hsn']));
     $('billCustomer').innerHTML = '<option value="">Walk-in customer</option>' +
       filteredCustomers.map(c => '<option value="' + esc(c.id) + '">' + esc(JKSearch.displayLabel(c)) + '</option>').join('');
     if (filteredCustomers.some(c => c.id === prevCust)) $('billCustomer').value = prevCust;
@@ -494,7 +592,10 @@
       if (found.qty + qty > p.qty) return toast('இருப்பில் போதுமான அளவு இல்லை');
       found.qty += qty;
     } else {
-      lines.push({ productId: p.id, name: JKSearch.displayLabel(p), price: p.price, qty });
+      lines.push({ productId: p.id, name: JKSearch.displayLabel(p), hsn: p.hsn || '', gstRate: Number(p.gstRate || 0), price: p.price, qty });
+      if ($('billGst').value === '0' && p.gstRate > 0) {
+        $('billGst').value = String(p.gstRate);
+      }
     }
     renderBillLines();
   };
@@ -590,6 +691,41 @@
     }
   };
 
+  if ($('saveQuoteBtn')) {
+    $('saveQuoteBtn').onclick = async () => {
+      syncCartWithProducts();
+      if (!lines.length) { renderBillLines(); return toast('Quotation-ல் பொருட்கள் சேர்க்கவும்'); }
+      const t = billTotals();
+      if (!Number.isFinite(t.discRaw) || t.discRaw < 0) return toast('சரியான Discount கொடுக்கவும்');
+      if (t.disc > t.sub) return toast('Discount subtotal-ஐ விட அதிகமாக இருக்கக்கூடாது');
+      const quote = {
+        id: crypto.randomUUID(),
+        number: nextQuoteNumber(),
+        date: new Date().toISOString(),
+        customerId: $('billCustomer').value,
+        customer: db.customers.find(c => c.id === $('billCustomer').value)?.name || 'Walk-in customer',
+        items: lines.map(x => ({ ...x })),
+        subtotal: t.sub,
+        discount: t.disc,
+        gstRate: t.gstRate,
+        taxAmount: t.taxAmount,
+        total: t.total,
+        payment: $('billPayment').value,
+        paidAmount: 0,
+        status: 'quotation',
+        cancelReason: ''
+      };
+      db.invoices.push(quote);
+      if (await save()) {
+        lines = [];
+        $('billDiscount').value = 0;
+        renderBillSelectors();
+        toast('Quotation சேமிக்கப்பட்டது (Stock குறையாது)');
+        printInvoice(quote);
+      }
+    };
+  }
+
   function printInvoice(inv) {
     if (!inv) return;
     const w = window.open('', '_blank');
@@ -600,6 +736,7 @@
     const fontCss = isThermal ? '11px monospace' : '14px Arial,sans-serif';
     const due = invoiceDue(inv);
     const gstHalf = round2((inv.taxAmount || 0) / 2);
+    const docTitle = inv.status === 'quotation' ? 'QUOTATION / ESTIMATE' : 'INVOICE';
     const cancelledHtml = inv.status === 'cancelled'
       ? '<p style="color:#b8313e;font-weight:bold;text-align:center;border:1px solid #b8313e;padding:4px">CANCELLED' + (inv.cancelReason ? ': ' + esc(inv.cancelReason) : '') + '</p>'
       : '';
@@ -615,17 +752,17 @@
       '<div class="top"><div><h1>' + esc(db.settings.name) + '</h1><p style="margin:0">' + esc(db.settings.address) +
       (db.settings.phone ? '<br>' + esc(db.settings.phone) : '') +
       (db.settings.gstin ? '<br>GSTIN: ' + esc(db.settings.gstin) : '') +
-      '</p></div><div><h2>INVOICE</h2><b>' + esc(inv.number) + '</b><br>' + new Date(inv.date).toLocaleString('en-IN') + '</div></div>' +
+      '</p></div><div><h2>' + docTitle + '</h2><b>' + esc(inv.number) + '</b><br>' + new Date(inv.date).toLocaleString('en-IN') + '</div></div>' +
       '<p><b>Customer:</b> ' + esc(inv.customer) + '</p>' +
       '<table><thead><tr><th>Item</th><th>Rate</th><th>Qty</th><th class="right">Amt</th></tr></thead><tbody>' +
-      inv.items.map(x => '<tr><td>' + esc(x.name) + '</td><td>' + money(x.price) + '</td><td>' + x.qty + '</td><td class="right">' + money(x.price * x.qty) + '</td></tr>').join('') +
+      inv.items.map(x => '<tr><td>' + esc(x.name) + (x.hsn ? '<br><small>HSN: ' + esc(x.hsn) + '</small>' : '') + '</td><td>' + money(x.price) + '</td><td>' + x.qty + '</td><td class="right">' + money(x.price * x.qty) + '</td></tr>').join('') +
       '</tbody></table><div class="total">' +
       '<div><span>Subtotal</span><b>' + money(inv.subtotal) + '</b></div>' +
       (inv.discount > 0 ? '<div><span>Discount</span><b>-' + money(inv.discount) + '</b></div>' : '') +
       (inv.gstRate > 0 ? '<div><span>CGST (' + (inv.gstRate / 2) + '%)</span><b>' + money(gstHalf) + '</b></div><div><span>SGST (' + (inv.gstRate / 2) + '%)</span><b>' + money(round2(inv.taxAmount - gstHalf)) + '</b></div>' : '') +
       '<div class="grand"><span>Total</span><b>' + money(inv.total) + '</b></div>' +
-      '<div><span>Payment</span><b>' + esc(inv.payment) + '</b></div>' +
-      (inv.payment === 'Credit / Udhaar' || due > 0 ? '<div><span>Paid</span><b>' + money(inv.paidAmount) + '</b></div><div><span>Balance Due</span><b>' + money(due) + '</b></div>' : '') +
+      (inv.status !== 'quotation' ? '<div><span>Payment</span><b>' + esc(inv.payment) + '</b></div>' : '') +
+      (inv.status !== 'quotation' && (inv.payment === 'Credit / Udhaar' || due > 0) ? '<div><span>Paid</span><b>' + money(inv.paidAmount) + '</b></div><div><span>Balance Due</span><b>' + money(due) + '</b></div>' : '') +
       '</div><p class="thanks">நன்றி! மீண்டும் வருக.</p><script>window.onload=()=>window.print()<\/script></body></html>'
     );
     w.document.close();
@@ -636,10 +773,13 @@
       const due = invoiceDue(i);
       const badge = i.status === 'cancelled'
         ? ' <span class="badge cancel">Cancelled</span>'
-        : (due > 0 ? ' <span class="badge warn">பாக்கி ' + money(due) + '</span>' : '');
+        : (i.status === 'quotation'
+          ? ' <span class="badge">Quotation</span>'
+          : (due > 0 ? ' <span class="badge warn">பாக்கி ' + money(due) + '</span>' : ''));
       const actions = '<button class="table-action" data-print="' + esc(i.id) + '">Print</button>' +
-        (showActions && i.status !== 'cancelled' && due > 0 ? ' <button class="table-action" data-pay="' + esc(i.id) + '">வசூல்</button>' : '') +
-        (showActions && i.status !== 'cancelled' ? ' <button class="table-action del" data-cancelinv="' + esc(i.id) + '">ரத்து</button>' : '');
+        (showActions && i.status === 'quotation' ? ' <button class="table-action" data-convert="' + esc(i.id) + '">பில் ஆக்கு</button>' : '') +
+        (showActions && i.status === 'active' && due > 0 ? ' <button class="table-action" data-pay="' + esc(i.id) + '">வசூல்</button>' : '') +
+        (showActions && i.status === 'active' ? ' <button class="table-action del" data-cancelinv="' + esc(i.id) + '">ரத்து</button>' : '');
       return '<div class="summary-row"><span><b>' + esc(i.number) + '</b> · ' + esc(i.customer) + badge +
         '<br><small class="inv-meta">' + new Date(i.date).toLocaleDateString('en-IN') +
         (i.gstRate > 0 ? ' · GST ' + i.gstRate + '%' : '') + '</small></span>' +
@@ -651,7 +791,7 @@
 
   function renderDashboard() {
     const key = today();
-    const active = db.invoices.filter(i => i.status !== 'cancelled');
+    const active = db.invoices.filter(i => i.status === 'active');
     const sales = active.filter(i => localDateKey(i.date) === key).reduce((a, i) => a + Number(i.total || 0), 0);
     const due = active.reduce((a, i) => a + invoiceDue(i), 0);
     $('todaySales').textContent = money(sales);
@@ -662,16 +802,26 @@
   }
 
   function renderReports() {
-    const active = db.invoices.filter(i => i.status !== 'cancelled');
+    const active = db.invoices.filter(i => i.status === 'active');
     const sales = active.reduce((a, i) => a + Number(i.total || 0), 0);
     const purchases = db.purchases.reduce((a, p) => a + Number(p.total || 0), 0);
+    const supplierDue = db.purchases.reduce((a, p) => a + purchaseDue(p), 0);
     const expenses = db.expenses.reduce((a, e) => a + Number(e.amount || 0), 0);
+    const totalTax = round2(active.reduce((a, i) => a + Number(i.taxAmount || 0), 0));
+    const taxable = round2(sales - totalTax);
+    const cgst = round2(totalTax / 2);
+    const sgst = round2(totalTax - cgst);
     $('reportSales').textContent = money(sales);
     $('reportBills').textContent = active.length + ' active பில்கள்';
     $('reportPurchases').textContent = money(purchases);
+    if ($('reportSupplierDue')) $('reportSupplierDue').textContent = 'Supplier பாக்கி: ' + money(supplierDue);
     $('reportExpenses').textContent = money(expenses);
     $('reportNet').textContent = money(sales - purchases - expenses);
     $('reportAverage').textContent = 'சராசரி பில்: ' + money(active.length ? sales / active.length : 0);
+    if ($('gstTaxable')) $('gstTaxable').textContent = money(taxable);
+    if ($('gstCgst')) $('gstCgst').textContent = money(cgst);
+    if ($('gstSgst')) $('gstSgst').textContent = money(sgst);
+    if ($('gstTotal')) $('gstTotal').textContent = money(totalTax);
   }
 
   function renderSettings() {

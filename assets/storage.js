@@ -76,7 +76,9 @@
           !isNonNegativeNumber(product.price) ||
           !isNonNegativeNumber(product.qty) ||
           (product.min !== undefined && !isNonNegativeNumber(product.min)) ||
-          (product.sku !== undefined && typeof product.sku !== 'string')) {
+          (product.sku !== undefined && typeof product.sku !== 'string') ||
+          (product.hsn !== undefined && typeof product.hsn !== 'string') ||
+          (product.gstRate !== undefined && !isNonNegativeNumber(product.gstRate))) {
         throw new Error('Stored workspace contains an invalid products record.');
       }
     }
@@ -117,7 +119,10 @@
             typeof purchase.productName !== 'string' ||
             !isNonNegativeNumber(purchase.qty) ||
             !isNonNegativeNumber(purchase.cost) ||
-            !isNonNegativeNumber(purchase.total)) {
+            !isNonNegativeNumber(purchase.total) ||
+            (purchase.billNo !== undefined && typeof purchase.billNo !== 'string') ||
+            (purchase.payment !== undefined && typeof purchase.payment !== 'string') ||
+            (purchase.paidAmount !== undefined && !isNonNegativeNumber(purchase.paidAmount))) {
           throw new Error('Stored workspace contains an invalid purchases record.');
         }
       }
@@ -151,7 +156,7 @@
           (invoice.gstRate !== undefined && !isNonNegativeNumber(invoice.gstRate)) ||
           (invoice.taxAmount !== undefined && !isNonNegativeNumber(invoice.taxAmount)) ||
           (invoice.paidAmount !== undefined && !isNonNegativeNumber(invoice.paidAmount)) ||
-          (invoice.status !== undefined && !['active', 'cancelled'].includes(invoice.status)) ||
+          (invoice.status !== undefined && !['active', 'cancelled', 'quotation'].includes(invoice.status)) ||
           (invoice.cancelReason !== undefined && typeof invoice.cancelReason !== 'string')) {
         throw new Error('Stored workspace contains an invalid invoices record.');
       }

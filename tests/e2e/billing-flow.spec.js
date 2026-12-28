@@ -198,3 +198,35 @@ test('bilingual Tamil and English smart search finds matching products', async (
   await page.locator('#billProductSearch').fill('அரிசி');
   await expect(page.locator('#billProduct')).toContainText('Rice / அரிசி');
 });
+
+test('quotation saves without reducing stock and converts to invoice', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Fan');
+  await page.locator('#f_hsn').fill('8414');
+  await page.locator('#f_gstRate').selectOption('18');
+  await page.locator('#f_price').fill('1000');
+  await page.locator('#f_qty').fill('5');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#productsTable')).toContainText('HSN 8414');
+
+  await page.locator('[data-page="billing"]').click();
+  const id = await page.locator('#billProduct option').filter({ hasText: 'Fan' }).getAttribute('value');
+  await page.locator('#billProduct').selectOption(id);
+  await page.locator('#billQty').fill('1');
+  await page.locator('#addLineBtn').click();
+  await expect(page.locator('#billGrand')).toContainText('₹1,180.00');
+
+  await page.locator('#saveQuoteBtn').click();
+  await expect(page.locator('#invoiceHistory')).toContainText('QT-0001');
+  await page.locator('[data-page="stock"]').click();
+  await expect(page.locator('#stockTable')).toContainText('5');
+
+  await page.locator('[data-page="billing"]').click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-convert]').first().click();
+  await expect(page.locator('#invoiceHistory')).toContainText('JB-0001');
+
+  await page.locator('[data-page="stock"]').click();
+  await expect(page.locator('#stockTable')).toContainText('4');
+});
