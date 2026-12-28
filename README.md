@@ -14,11 +14,10 @@ The original topic files remain in `docs/` for traceability. New documentation u
 
 ## Repository status
 
-- Specification and proof-of-concept planning: in progress.
-- SQL proof-of-concept files: drafted; not executed against a live database.
-- Backend provider: not finalized.
-- Authentication, APIs, Android app, website/PWA: not implemented.
-- Production deployment: not started.
+- **Web/PWA (`index.html`, `assets/`, `sw.js`)**: Implemented local-first app with IndexedDB storage, GST (CGST/SGST), invoice cancel/void with stock restore, Udhaar/credit payment tracking, suppliers/purchases (stock-in), expenses, A4/Thermal 80mm/58mm print layouts, bilingual Tamil↔English smart search (`assets/search.js`), WebCrypto AES-GCM encrypted backup/restore (`assets/crypto.js`), optional PBKDF2 App Lock, and Google Drive `appDataFolder` encrypted backup (`assets/gdrive.js`). Deployed via GitHub Pages.
+- **Android (`android/`)**: Initial Kotlin scaffold with Room schema, Android Keystore AES-256-GCM helper, WorkManager daily backup worker, and WebView shell (`allowBackup="false"`). Not yet compiled into a signed APK.
+- **Optional FastAPI Backend (`backend/`)**: Auth/CORS/JWKS caching/branch conflict fixes applied; draft PostgreSQL migrations (`001`–`006`); not connected to the local-first runtime.
+- **Production verification**: Google Drive OAuth live test on deployed origin and Android APK signing/build remain to be verified by the user.
 
 ## Implemented backend foundation (optional, not yet connected to a live database)
 

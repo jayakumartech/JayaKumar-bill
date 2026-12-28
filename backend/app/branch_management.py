@@ -27,6 +27,10 @@ class LastActiveBranch(Exception):
     pass
 
 
+class BranchConflict(Exception):
+    pass
+
+
 @dataclass(frozen=True)
 class BranchResult:
     branch_id: str
@@ -71,14 +75,17 @@ def create_branch(
     with connector(settings.database_url, connect_timeout=3) as connection:
         with connection.cursor() as cursor:
             actor_id = _actor(cursor, issuer, subject, company_id)
-            cursor.execute(
-                """
-                INSERT INTO branches (company_id, branch_code, branch_name, status)
-                VALUES (%s, %s, %s, 'active')
-                RETURNING id, branch_code, branch_name, status
-                """,
-                (company_id, branch_code.strip(), branch_name.strip()),
-            )
+            try:
+                cursor.execute(
+                    """
+                    INSERT INTO branches (company_id, branch_code, branch_name, status)
+                    VALUES (%s, %s, %s, 'active')
+                    RETURNING id, branch_code, branch_name, status
+                    """,
+                    (company_id, branch_code.strip(), branch_name.strip()),
+                )
+            except psycopg.errors.UniqueViolation as exc:
+                raise BranchConflict("branch_code_already_exists") from exc
             row = cursor.fetchone()
             if row is None:
                 raise RuntimeError("branch_insert_returned_no_row")

@@ -80,3 +80,18 @@ def test_deactivate_branch_requires_authentication():
         "/api/v1/companies/company-1/branches/branch-1/deactivate"
     )
     assert response.status_code in (401, 503)
+
+
+def test_create_branch_maps_duplicate_code_to_conflict(monkeypatch):
+    def conflict(**kwargs):
+        raise main.branch_management.BranchConflict("branch_code_already_exists")
+    monkeypatch.setattr(main.branch_management, "create_branch", conflict)
+    main.app.dependency_overrides[require_authenticated_user] = auth
+    try:
+        response = TestClient(main.app).post(
+            "/api/v1/companies/company-1/branches",
+            json={"branch_code": "MAIN", "branch_name": "Main Branch"},
+        )
+    finally:
+        main.app.dependency_overrides.pop(require_authenticated_user, None)
+    assert response.status_code == 409

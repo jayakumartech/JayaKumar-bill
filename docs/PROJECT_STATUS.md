@@ -90,3 +90,21 @@ See docs/LOCAL_FIRST_AUTH_SESSION_SECURITY.md. The next implementation work is d
 - Added browser tests for empty initialization, migration, reload persistence, invalid legacy data preservation, and IndexedDB-unavailable behavior. Existing billing tests now reset IndexedDB between cases.
 - **Verification:** GitHub Actions run `47882339510` completed successfully: all 7 Playwright browser tests passed and GitHub Pages deployment succeeded. This confirms the tested browser scenarios only; it does not prove encryption, app lock, authentication, Android Room/Keystore, or Google Drive backup.
 - CI audit found the JavaScript syntax-check command was folded into one shell command and only checked the first file. It is being corrected to check each JavaScript file separately. The previous passing run must not be treated as proof of those separate syntax checks.
+
+## 10. Completed batches update (2026-12-28)
+
+- **Web/PWA hardening & features (`1cdedac`, `1d3d8b0`, `3e4d335`, `d452ce0`):**
+  - Strict field-level `validateState()` checks in `assets/storage.js` (backwards-compatible with older backups).
+  - Form validation fixes, local-timezone `today()` (fixes IST midnight rollover), cart sync on product edit/delete, monotonic `invoiceSeq`, CSV formula escaping, print escaping, customer editing, fixed modal padding, fixed Purchases overflow, compact scrollable sidebar, and network-first Service Worker (`jk-bill-shell-v7`).
+  - Core billing upgrades: GST (`0%`/`5%`/`12%`/`18%`/`28%` CGST+SGST), invoice cancel/void with stock restore, Udhaar/credit partial payments & collection, Suppliers & Purchases (`+Stock`), Expenses, and Net profit summary in Reports.
+  - Local security & print: `assets/crypto.js` (`PBKDF2-SHA256` + `AES-GCM` encrypted backup/restore + optional App Lock with inactivity timeout) and A4 / Thermal 80mm / Thermal 58mm print layouts.
+  - Bilingual smart search: `assets/search.js` (editable `nameTa` on products/customers/suppliers, offline Tamil↔English/Tanglish glossary auto-suggest, duplicate warning, live filter in Products/Customers/Billing).
+  - Google Drive encrypted backup: `assets/gdrive.js` (`appDataFolder` minimal scope, GIS loaded on demand, in-memory OAuth access token only, encrypted before upload).
+  - Fixed flaky parallel IndexedDB Playwright race (`workers: 1`). Verified CI runs `#52287166904` and `#52289795470` succeeded.
+- **Backend audit fixes (`backend/app/`):**
+  - Cached `PyJWKClient` per JWKS URL in `auth.py`.
+  - Added conditional `CORSMiddleware` in `main.py` when `ALLOWED_ORIGINS` is configured.
+  - Added `BranchConflict` handling (`psycopg.errors.UniqueViolation` → HTTP 409) in `branch_management.py` and `main.py`.
+  - Cleaned self-edit check (`target_user_id == actor_id`) in `member_updates.py`.
+- **Android scaffold (`android/`):**
+  - Created Kotlin/Gradle DSL scaffold with Room entities/DAOs (mirroring bilingual `nameTa`, GST, Udhaar, purchases, expenses), Android Keystore AES-256-GCM helper (`KeystoreCrypto.kt`), WorkManager daily worker (`BackupWorker.kt`), and `MainActivity.kt` PWA shell (`allowBackup="false"`). APK compilation requires Android SDK/Gradle in Android Studio or a CI runner.

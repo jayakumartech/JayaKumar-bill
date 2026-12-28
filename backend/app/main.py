@@ -1,4 +1,5 @@
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,6 +18,15 @@ app = FastAPI(
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
 )
+
+if settings.allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.allowed_origins),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
 
 app.add_middleware(RequestContextMiddleware)
 
@@ -174,6 +184,8 @@ async def create_company_branch(company_id: str, payload: BranchCreateInput,
         raise HTTPException(status_code=503, detail="branch_database_not_configured") from None
     except branch_management.BranchManagementDenied:
         raise HTTPException(status_code=403, detail="owner_or_admin_required") from None
+    except branch_management.BranchConflict:
+        raise HTTPException(status_code=409, detail="branch_code_already_exists") from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return BranchResponse(

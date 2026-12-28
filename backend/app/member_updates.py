@@ -54,7 +54,7 @@ def update_member(*, company_id: str, membership_id: str, issuer: str, subject: 
             target_id, target_user_id, previous_role, target_status = map(str, target)
             if target_status != "active":
                 raise MemberUpdateConflict("target_membership_not_active")
-            if target_id == actor_id or target_user_id == actor_id:
+            if target_user_id == actor_id:
                 raise MemberUpdateDenied("cannot_edit_own_membership")
             if previous_role == "owner":
                 raise MemberUpdateDenied("owner_membership_requires_ownership_transfer")

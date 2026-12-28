@@ -42,6 +42,7 @@ def test_auth_verifies_signature_issuer_audience_and_required_claims(monkeypatch
     key = object()
     jwks = MagicMock()
     jwks.get_signing_key_from_jwt.return_value = SimpleNamespace(key=key)
+    auth._jwks_clients.clear()
     monkeypatch.setattr(auth, "PyJWKClient", MagicMock(return_value=jwks))
     claims = {
         "sub": "user-123",
@@ -69,6 +70,7 @@ def test_auth_rejects_invalid_token(monkeypatch):
     ))
     jwks = MagicMock()
     jwks.get_signing_key_from_jwt.return_value = SimpleNamespace(key=object())
+    auth._jwks_clients.clear()
     monkeypatch.setattr(auth, "PyJWKClient", MagicMock(return_value=jwks))
     monkeypatch.setattr(auth.jwt, "decode", MagicMock(side_effect=jwt.InvalidTokenError("bad token")))
 

@@ -8,6 +8,15 @@ from jwt.exceptions import PyJWKClientError, PyJWTError
 from app.config import settings
 
 _bearer = HTTPBearer(auto_error=False)
+_jwks_clients: dict[str, PyJWKClient] = {}
+
+
+def _get_jwks_client(jwks_url: str) -> PyJWKClient:
+    client = _jwks_clients.get(jwks_url)
+    if client is None:
+        client = PyJWKClient(jwks_url, cache_keys=True, timeout=3)
+        _jwks_clients[jwks_url] = client
+    return client
 
 
 def require_authenticated_user(
@@ -26,7 +35,7 @@ def require_authenticated_user(
         )
 
     try:
-        jwks = PyJWKClient(settings.auth_jwks_url, cache_keys=True, timeout=3)
+        jwks = _get_jwks_client(settings.auth_jwks_url)
         signing_key = jwks.get_signing_key_from_jwt(credentials.credentials)
         claims = jwt.decode(
             credentials.credentials,
