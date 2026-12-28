@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
       const request = indexedDB.deleteDatabase('jayakumar_bill_local');
       request.onsuccess = resolve;
       request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error('Database deletion blocked'));
+      request.onblocked = () => {};
     });
   });
   await page.reload();
@@ -176,4 +176,25 @@ test('purchase stock-in and expenses update stock and reports', async ({ page })
 
   await page.locator('[data-page="stock"]').click();
   await expect(page.locator('#stockTable')).toContainText('7');
+});
+
+test('bilingual Tamil and English smart search finds matching products', async ({ page }) => {
+  await page.locator('[data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Rice');
+  await page.locator('#f_nameTa').focus();
+  await expect(page.locator('#f_nameTa')).toHaveValue('அரிசி');
+  await page.locator('#f_price').fill('60');
+  await page.locator('#f_qty').fill('10');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#productsTable')).toContainText('Rice / அரிசி');
+
+  await page.locator('#productSearch').fill('அரிசி');
+  await expect(page.locator('#productsTable')).toContainText('Rice / அரிசி');
+  await page.locator('#productSearch').fill('arisi');
+  await expect(page.locator('#productsTable')).toContainText('Rice / அரிசி');
+
+  await page.locator('[data-page="billing"]').click();
+  await page.locator('#billProductSearch').fill('அரிசி');
+  await expect(page.locator('#billProduct')).toContainText('Rice / அரிசி');
 });

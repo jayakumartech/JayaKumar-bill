@@ -72,6 +72,7 @@
       if (!isPlainObject(product) ||
           typeof product.id !== 'string' || !product.id.trim() ||
           typeof product.name !== 'string' || !product.name.trim() ||
+          (product.nameTa !== undefined && typeof product.nameTa !== 'string') ||
           !isNonNegativeNumber(product.price) ||
           !isNonNegativeNumber(product.qty) ||
           (product.min !== undefined && !isNonNegativeNumber(product.min)) ||
@@ -83,6 +84,7 @@
       if (!isPlainObject(customer) ||
           typeof customer.id !== 'string' || !customer.id.trim() ||
           typeof customer.name !== 'string' || !customer.name.trim() ||
+          (customer.nameTa !== undefined && typeof customer.nameTa !== 'string') ||
           (customer.phone !== undefined && typeof customer.phone !== 'string') ||
           (customer.address !== undefined && typeof customer.address !== 'string')) {
         throw new Error('Stored workspace contains an invalid customers record.');
@@ -96,6 +98,7 @@
         if (!isPlainObject(supplier) ||
             typeof supplier.id !== 'string' || !supplier.id.trim() ||
             typeof supplier.name !== 'string' || !supplier.name.trim() ||
+            (supplier.nameTa !== undefined && typeof supplier.nameTa !== 'string') ||
             (supplier.phone !== undefined && typeof supplier.phone !== 'string') ||
             (supplier.address !== undefined && typeof supplier.address !== 'string') ||
             (supplier.gstin !== undefined && typeof supplier.gstin !== 'string')) {

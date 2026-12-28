@@ -154,7 +154,7 @@
     lines = lines.flatMap(l => {
       const p = db.products.find(x => x.id === l.productId);
       if (!p || p.qty <= 0) return [];
-      return [{ productId: p.id, name: p.name, price: p.price, qty: Math.min(l.qty, p.qty) }];
+      return [{ productId: p.id, name: JKSearch.displayLabel(p), price: p.price, qty: Math.min(l.qty, p.qty) }];
     });
   }
 
@@ -174,6 +174,16 @@
     }).join('');
     const d = $('itemDialog');
     d.showModal();
+    const enInput = $('f_name');
+    const taInput = $('f_nameTa');
+    if (enInput && taInput && window.JKSearch) {
+      enInput.addEventListener('blur', () => {
+        if (!taInput.value.trim()) {
+          const suggested = JKSearch.suggestTamilName(enInput.value);
+          if (suggested) taInput.value = suggested;
+        }
+      });
+    }
     const submit = e => {
       e.preventDefault();
       const v = {};
@@ -203,12 +213,15 @@
 
   function addProduct() {
     dialog('புதிய பொருள்', [
-      { id: 'name', label: 'பொருள் பெயர்', required: true },
+      { id: 'name', label: 'பொருள் பெயர் (English / Primary)', required: true },
+      { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம் / Auto-suggest)', placeholder: 'உம்: அரிசி' },
       { id: 'sku', label: 'Product code / SKU' },
       { id: 'price', label: 'விற்பனை விலை (₹)', type: 'number', min: 0, step: '0.01', required: true },
       { id: 'qty', label: 'தொடக்க இருப்பு', type: 'number', min: 0, step: '1', integer: true },
       { id: 'min', label: 'குறைந்தபட்ச இருப்பு', type: 'number', min: 0, step: '1', integer: true, value: 2 }
     ], async v => {
+      const dup = JKSearch.findDuplicate(db.products, v.name, v.nameTa);
+      if (dup && !confirm('இதே பெயரில் "' + JKSearch.displayLabel(dup) + '" ஏற்கனவே உள்ளது. மீண்டும் சேர்க்கவா?')) return;
       db.products.push({ id: crypto.randomUUID(), ...v });
       if (await save()) toast('பொருள் சேமிக்கப்பட்டது');
     });
@@ -216,10 +229,13 @@
 
   function addCustomer() {
     dialog('புதிய வாடிக்கையாளர்', [
-      { id: 'name', label: 'பெயர்', required: true },
+      { id: 'name', label: 'பெயர் (English / Primary)', required: true },
+      { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம்)', placeholder: 'உம்: குமார்' },
       { id: 'phone', label: 'மொபைல் எண்' },
       { id: 'address', label: 'முகவரி' }
     ], async v => {
+      const dup = JKSearch.findDuplicate(db.customers, v.name, v.nameTa);
+      if (dup && !confirm('இதே பெயரில் "' + JKSearch.displayLabel(dup) + '" ஏற்கனவே உள்ளது. மீண்டும் சேர்க்கவா?')) return;
       db.customers.push({ id: crypto.randomUUID(), ...v });
       if (await save()) toast('வாடிக்கையாளர் சேமிக்கப்பட்டார்');
     });
@@ -227,11 +243,14 @@
 
   function addSupplier() {
     dialog('புதிய Supplier', [
-      { id: 'name', label: 'Supplier பெயர்', required: true },
+      { id: 'name', label: 'Supplier பெயர் (English / Primary)', required: true },
+      { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம்)' },
       { id: 'phone', label: 'மொபைல் எண்' },
       { id: 'gstin', label: 'GSTIN (விருப்பம்)', maxlength: 15 },
       { id: 'address', label: 'முகவரி' }
     ], async v => {
+      const dup = JKSearch.findDuplicate(db.suppliers, v.name, v.nameTa);
+      if (dup && !confirm('இதே பெயரில் "' + JKSearch.displayLabel(dup) + '" ஏற்கனவே உள்ளது. மீண்டும் சேர்க்கவா?')) return;
       db.suppliers.push({ id: crypto.randomUUID(), ...v, gstin: v.gstin.toUpperCase() });
       if (await save()) toast('Supplier சேமிக்கப்பட்டார்');
     });
@@ -291,21 +310,21 @@
   $('addExpenseBtn').onclick = addExpense;
 
   function renderProducts() {
-    const q = $('productSearch').value.toLowerCase();
-    const rows = db.products.filter(p => (p.name + ' ' + (p.sku || '')).toLowerCase().includes(q));
+    const q = $('productSearch').value;
+    const rows = db.products.filter(p => JKSearch.matchesBilingual(p, q, ['sku']));
     $('productTotal').textContent = rows.length + ' பொருட்கள்';
     $('productsTable').innerHTML = rows.map(p =>
-      '<tr><td><strong>' + esc(p.name) + '</strong></td><td>' + esc(p.sku || '—') + '</td><td>' + money(p.price) +
+      '<tr><td><strong>' + esc(JKSearch.displayLabel(p)) + '</strong></td><td>' + esc(p.sku || '—') + '</td><td>' + money(p.price) +
       '</td><td>' + p.qty + '</td><td><button class="table-action" data-edit="' + esc(p.id) +
       '">திருத்து</button> <button class="table-action del" data-delete="' + esc(p.id) + '">நீக்கு</button></td></tr>'
     ).join('') || '<tr><td colspan="5" class="empty">பொருட்கள் இல்லை. முதலில் பொருள் சேர்க்கவும்.</td></tr>';
   }
 
   function renderCustomers() {
-    const q = $('customerSearch').value.toLowerCase();
-    $('customersTable').innerHTML = db.customers.filter(c => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q)).map(c => {
+    const q = $('customerSearch').value;
+    $('customersTable').innerHTML = db.customers.filter(c => JKSearch.matchesBilingual(c, q, ['phone'])).map(c => {
       const due = customerDue(c.id);
-      return '<tr><td><strong>' + esc(c.name) + '</strong></td><td>' + esc(c.phone || '—') + '</td><td>' + esc(c.address || '—') +
+      return '<tr><td><strong>' + esc(JKSearch.displayLabel(c)) + '</strong></td><td>' + esc(c.phone || '—') + '</td><td>' + esc(c.address || '—') +
         '</td><td>' + (due > 0 ? '<span class="badge warn">' + money(due) + '</span>' : '₹0.00') +
         '</td><td><button class="table-action" data-cedit="' + esc(c.id) + '">திருத்து</button> <button class="table-action del" data-cdel="' + esc(c.id) + '">நீக்கு</button></td></tr>';
     }).join('') || '<tr><td colspan="5" class="empty">வாடிக்கையாளர்கள் இல்லை.</td></tr>';
@@ -313,7 +332,7 @@
 
   function renderSuppliersAndPurchases() {
     $('suppliersTable').innerHTML = db.suppliers.map(s =>
-      '<tr><td><strong>' + esc(s.name) + '</strong></td><td>' + esc(s.phone || '—') + '</td><td>' + esc(s.gstin || '—') +
+      '<tr><td><strong>' + esc(JKSearch.displayLabel(s)) + '</strong></td><td>' + esc(s.phone || '—') + '</td><td>' + esc(s.gstin || '—') +
       '</td><td><button class="table-action del" data-sdel="' + esc(s.id) + '">நீக்கு</button></td></tr>'
     ).join('') || '<tr><td colspan="4" class="empty">Suppliers இல்லை.</td></tr>';
 
@@ -340,7 +359,8 @@
       const p = db.products.find(x => x.id === edit);
       if (!p) return;
       dialog('பொருள் திருத்தம்', [
-        { id: 'name', label: 'பெயர்', value: p.name, required: true },
+        { id: 'name', label: 'பெயர் (English / Primary)', value: p.name, required: true },
+        { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம்)', value: p.nameTa || '' },
         { id: 'sku', label: 'Code', value: p.sku },
         { id: 'price', label: 'விற்பனை விலை', type: 'number', value: p.price, min: 0, step: '0.01', required: true },
         { id: 'qty', label: 'இருப்பு', type: 'number', value: p.qty, min: 0, step: '1', integer: true },
@@ -362,7 +382,8 @@
       const c = db.customers.find(x => x.id === ce);
       if (!c) return;
       dialog('வாடிக்கையாளர் திருத்தம்', [
-        { id: 'name', label: 'பெயர்', value: c.name, required: true },
+        { id: 'name', label: 'பெயர் (English / Primary)', value: c.name, required: true },
+        { id: 'nameTa', label: 'தமிழ் பெயர் (விருப்பம்)', value: c.nameTa || '' },
         { id: 'phone', label: 'மொபைல் எண்', value: c.phone },
         { id: 'address', label: 'முகவரி', value: c.address }
       ], async v => {
@@ -442,14 +463,25 @@
 
   function renderBillSelectors() {
     const prevCust = $('billCustomer').value;
+    const prevProd = $('billProduct').value;
+    const cq = $('billCustomerSearch') ? $('billCustomerSearch').value : '';
+    const pq = $('billProductSearch') ? $('billProductSearch').value : '';
+    const filteredCustomers = db.customers.filter(c => JKSearch.matchesBilingual(c, cq, ['phone']));
+    const filteredProducts = db.products.filter(p => JKSearch.matchesBilingual(p, pq, ['sku']));
     $('billCustomer').innerHTML = '<option value="">Walk-in customer</option>' +
-      db.customers.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('');
-    if (db.customers.some(c => c.id === prevCust)) $('billCustomer').value = prevCust;
+      filteredCustomers.map(c => '<option value="' + esc(c.id) + '">' + esc(JKSearch.displayLabel(c)) + '</option>').join('');
+    if (filteredCustomers.some(c => c.id === prevCust)) $('billCustomer').value = prevCust;
+    else if (cq.trim() && filteredCustomers.length === 1) $('billCustomer').value = filteredCustomers[0].id;
     $('billProduct').innerHTML = '<option value="">பொருளைத் தேர்வு செய்க</option>' +
-      db.products.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + ' — ' + money(p.price) + ' (இருப்பு ' + p.qty + ')</option>').join('');
+      filteredProducts.map(p => '<option value="' + esc(p.id) + '">' + esc(JKSearch.displayLabel(p)) + ' — ' + money(p.price) + ' (இருப்பு ' + p.qty + ')</option>').join('');
+    if (filteredProducts.some(p => p.id === prevProd)) $('billProduct').value = prevProd;
+    else if (pq.trim() && filteredProducts.length === 1) $('billProduct').value = filteredProducts[0].id;
     $('invoiceNumberPreview').textContent = 'பில் எண்: ' + formatInvoiceNumber(nextInvoiceSeq());
     renderBillLines();
   }
+
+  if ($('billCustomerSearch')) $('billCustomerSearch').oninput = renderBillSelectors;
+  if ($('billProductSearch')) $('billProductSearch').oninput = renderBillSelectors;
 
   $('addLineBtn').onclick = () => {
     const p = db.products.find(x => x.id === $('billProduct').value);
@@ -462,7 +494,7 @@
       if (found.qty + qty > p.qty) return toast('இருப்பில் போதுமான அளவு இல்லை');
       found.qty += qty;
     } else {
-      lines.push({ productId: p.id, name: p.name, price: p.price, qty });
+      lines.push({ productId: p.id, name: JKSearch.displayLabel(p), price: p.price, qty });
     }
     renderBillLines();
   };

@@ -9,7 +9,7 @@ async function resetWorkspace(page) {
       const request = indexedDB.deleteDatabase('jayakumar_bill_local');
       request.onsuccess = resolve;
       request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error('Database deletion blocked'));
+      request.onblocked = () => {};
     });
   });
   await page.reload();
