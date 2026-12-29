@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             addJavascriptInterface(AndroidBiometricBridge(), "AndroidBiometric")
+            addJavascriptInterface(AndroidUpdaterBridge(), "AndroidUpdater")
             loadUrl(appUrl)
         }
         setContentView(webView)
@@ -129,6 +130,21 @@ class MainActivity : AppCompatActivity() {
                     val js = "window.__jkNativeBioResult && window.__jkNativeBioResult(${if (ok) "true" else "false"}, '$safeErr');"
                     webView.evaluateJavascript(js, null)
                 }
+            }
+        }
+    }
+
+    inner class AndroidUpdaterBridge {
+        @JavascriptInterface
+        fun getVersionName(): String = BuildConfig.VERSION_NAME
+
+        @JavascriptInterface
+        fun getVersionCode(): Int = BuildConfig.VERSION_CODE
+
+        @JavascriptInterface
+        fun checkForUpdates() {
+            runOnUiThread {
+                UpdateChecker.checkForUpdates(this@MainActivity, silentIfCurrent = false)
             }
         }
     }

@@ -1163,6 +1163,67 @@
   };
   $('unlockInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('unlockBtn').click(); });
 
+  // --- In-App Update Center & Release Notes ---
+  const RELEASE_NOTES_HTML =
+    '<div class="release-notes" style="font-size:13px;line-height:1.55">' +
+    '<p><strong>v1.0.7 — In-App Update & Release Notes</strong></p>' +
+    '<ul><li>Settings உள்ளே இருந்தே <b>Update சரிபார்</b> தட்டி புதிய APK-ஐ update செய்யலாம்.</li>' +
+    '<li>ஒவ்வொரு release-லும் உண்மையான மாற்றங்களின் குறிப்புகள் தானாகச் சேரும்.</li></ul>' +
+    '<p><strong>v1.0.6 — Native Biometric & Mobile UI Fixes</strong></p>' +
+    '<ul><li>Android APK-க்குள் native <b>Fingerprint / Face / Screen Lock</b> (BiometricPrompt) bridge.</li>' +
+    '<li><code>[hidden]</code> button fix, clean rounded toast, untruncated Tamil header, equal-height KPI cards.</li></ul>' +
+    '<p><strong>v1.0.5 — Responsive Redesign & Logo</strong></p>' +
+    '<ul><li>புதிய brand logo, Desktop sidebar, Tablet layout & Mobile bottom navigation bar.</li></ul>' +
+    '<p><strong>v1.0.3 — HSN / GST / Quotations</strong></p>' +
+    '<ul><li>Per-product HSN/GST%, Quotations (<code>QT-0001</code> → <code>JB-xxxx</code>), Supplier edit &amp; dues, GST Summary.</li></ul>' +
+    '</div>';
+
+  function updateVersionLabel() {
+    if (!$('appVersionText')) return;
+    if (window.AndroidUpdater && typeof window.AndroidUpdater.getVersionName === 'function') {
+      try {
+        const vName = window.AndroidUpdater.getVersionName();
+        const vCode = window.AndroidUpdater.getVersionCode();
+        $('appVersionText').textContent = 'தற்போதைய பதிப்பு: v' + vName + ' (Build ' + vCode + ') — In-App Update தயார்';
+        return;
+      } catch (_) {}
+    }
+    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v12 (Auto-update enabled)';
+  }
+  updateVersionLabel();
+
+  if ($('checkUpdateBtn')) {
+    $('checkUpdateBtn').onclick = async () => {
+      if (window.AndroidUpdater && typeof window.AndroidUpdater.checkForUpdates === 'function') {
+        toast('Update சரிபார்க்கப்படுகிறது...');
+        window.AndroidUpdater.checkForUpdates();
+        return;
+      }
+      if ('serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) await reg.update();
+          toast('சமீபத்திய Web/PWA பதிப்பு சரிபார்க்கப்பட்டது');
+        } catch (_) {
+          toast('Update சரிபார்க்க முடியவில்லை');
+        }
+      } else {
+        toast('சமீபத்திய பதிப்பைப் பயன்படுத்துகிறீர்கள்');
+      }
+    };
+  }
+
+  if ($('viewNotesBtn')) {
+    $('viewNotesBtn').onclick = () => {
+      $('dialogTitle').textContent = 'அப்டேட் குறிப்புகள் (Release Notes)';
+      $('dialogFields').innerHTML = RELEASE_NOTES_HTML;
+      const d = $('itemDialog');
+      $('dialogSave').onclick = e => { e.preventDefault(); d.close(); };
+      $('itemForm').onsubmit = e => { e.preventDefault(); d.close(); };
+      d.showModal();
+    };
+  }
+
   document.body.inert = true;
   JKStorage.load().then(state => {
     db = normalizeState(state);

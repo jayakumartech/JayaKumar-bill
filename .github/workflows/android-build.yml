@@ -69,13 +69,30 @@ jobs:
           cp "$APK_PATH" "$RUNNER_TEMP/jayakumar-bill.apk"
           SHA256=$(sha256sum "$RUNNER_TEMP/jayakumar-bill.apk" | awk '{print $1}')
           echo "apk_sha256=$SHA256" >> "$GITHUB_ENV"
+          NOTES_JSON=$(python3 -c '
+          import json, subprocess
+          msg = subprocess.check_output(["git", "log", "-n", "3", "--pretty=%s"]).decode("utf-8").strip()
+          lines = [l.strip() for l in msg.splitlines() if l.strip()]
+          print(json.dumps("• " + "\n• ".join(lines)))
+          ')
+          NOTES_TEXT=$(python3 -c '
+          import subprocess
+          msg = subprocess.check_output(["git", "log", "-n", "5", "--pretty=- %s"]).decode("utf-8").strip()
+          print(msg)
+          ')
+          {
+            echo "release_notes<<EOF"
+            echo "$NOTES_TEXT"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
           cat > "$RUNNER_TEMP/latest.json" <<EOF
           {
             "versionCode": ${{ github.run_number }},
             "versionName": "1.0.${{ github.run_number }}",
             "apkUrl": "https://github.com/${{ github.repository }}/releases/download/v1.0.${{ github.run_number }}/jayakumar-bill.apk",
             "sha256": "$SHA256",
-            "notes": "JayaKumar Bill Android release 1.0.${{ github.run_number }}"
+            "notes": $NOTES_JSON,
+            "releaseDate": "$(date -u +%Y-%m-%d)"
           }
           EOF
 
@@ -94,9 +111,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
+          BODY="### What's New in $TAG
+
+          $release_notes
+
+          ---
+          - Signed APK SHA-256: \`$apk_sha256\`
+          - Full history: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)"
           gh release create "$TAG" \
             "$RUNNER_TEMP/jayakumar-bill.apk" \
             "$RUNNER_TEMP/latest.json" \
             --title "JayaKumar Bill $TAG" \
-            --notes "Consistently signed release APK (SHA-256: $apk_sha256)" \
+            --notes "$BODY" \
             --latest
