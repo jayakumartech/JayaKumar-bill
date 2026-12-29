@@ -3,6 +3,7 @@ package com.jayakumartech.bill
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -47,24 +48,38 @@ class MainActivity : AppCompatActivity() {
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.cacheMode = WebSettings.LOAD_DEFAULT
+            addJavascriptInterface(AndroidBiometricBridge(), "AndroidBiometric")
             loadUrl(appUrl)
         }
         setContentView(webView)
 
         UpdateChecker.checkForUpdates(this, silentIfCurrent = true)
-        promptBiometricIfAvailable()
+        promptBiometricIfAvailable(closeOnCancel = true)
     }
 
-    private fun promptBiometricIfAvailable() {
-        if (authenticated) return
+    private fun canUseBiometric(): Boolean {
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        val manager = BiometricManager.from(this)
-        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+        return BiometricManager.from(this).canAuthenticate(authenticators) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    private fun promptBiometricIfAvailable(
+        closeOnCancel: Boolean,
+        onResult: ((Boolean, String) -> Unit)? = null
+    ) {
+        if (closeOnCancel && authenticated) {
+            onResult?.invoke(true, "")
+            return
+        }
+        if (!canUseBiometric()) {
             authenticated = true
+            onResult?.invoke(false, "Biometric/Screen Lock is not set up on this device.")
             return
         }
 
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
         val executor = ContextCompat.getMainExecutor(this)
         val prompt = BiometricPrompt(
             this,
@@ -73,15 +88,23 @@ class MainActivity : AppCompatActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
                     authenticated = true
+                    onResult?.invoke(true, "")
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
-                        errorCode == BiometricPrompt.ERROR_USER_CANCELED
+                    onResult?.invoke(false, errString.toString())
+                    if (closeOnCancel && (
+                        errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                            errorCode == BiometricPrompt.ERROR_USER_CANCELED
+                        )
                     ) {
                         finish()
                     }
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
                 }
             }
         )
@@ -92,6 +115,22 @@ class MainActivity : AppCompatActivity() {
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(info)
+    }
+
+    inner class AndroidBiometricBridge {
+        @JavascriptInterface
+        fun isAvailable(): Boolean = canUseBiometric()
+
+        @JavascriptInterface
+        fun authenticate() {
+            runOnUiThread {
+                promptBiometricIfAvailable(closeOnCancel = false) { ok, err ->
+                    val safeErr = err.replace("\\", "\\\\").replace("'", "\\'")
+                    val js = "window.__jkNativeBioResult && window.__jkNativeBioResult(${if (ok) "true" else "false"}, '$safeErr');"
+                    webView.evaluateJavascript(js, null)
+                }
+            }
+        }
     }
 
     @Deprecated("Deprecated in Java")
