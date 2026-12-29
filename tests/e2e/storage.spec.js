@@ -76,7 +76,7 @@ test('legacy localStorage workspace migrates without losing records', async ({ p
 });
 
 test('workspace remains available after a full page reload', async ({ page }) => {
-  await page.locator('[data-page="products"]').click();
+  await page.locator('#nav [data-page="products"]').click();
   await page.locator('#addProductBtn').click();
   await page.locator('#f_name').fill('Persistent Item');
   await page.locator('#f_price').fill('99');
@@ -174,7 +174,7 @@ test('backup restore replaces local data and survives reload', async ({ page }) 
 });
 
 test('invalid backup restore does not replace existing workspace', async ({ page }) => {
-  await page.locator('[data-page="products"]').click();
+  await page.locator('#nav [data-page="products"]').click();
   await page.locator('#addProductBtn').click();
   await page.locator('#f_name').fill('Keep Existing Product');
   await page.locator('#f_price').fill('12');
@@ -191,7 +191,7 @@ test('invalid backup restore does not replace existing workspace', async ({ page
 });
 
 test('backup restore rejects incomplete product objects without crashing', async ({ page }) => {
-  await page.locator('[data-page="products"]').click();
+  await page.locator('#nav [data-page="products"]').click();
   await page.locator('#addProductBtn').click();
   await page.locator('#f_name').fill('Safe Product');
   await page.locator('#f_price').fill('50');
@@ -208,7 +208,7 @@ test('backup restore rejects incomplete product objects without crashing', async
 });
 
 test('reports page renders Google Drive encrypted backup controls', async ({ page }) => {
-  await page.locator('[data-page="reports"]').click();
+  await page.locator('#nav [data-page="reports"]').click();
   await expect(page.locator('#driveConnectBtn')).toBeVisible();
   await expect(page.locator('#driveBackupBtn')).toBeVisible();
   await expect(page.locator('#driveRestoreBtn')).toBeVisible();
