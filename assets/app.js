@@ -71,7 +71,9 @@
       lockEnabled: Boolean(sec.lockEnabled && sec.lockSalt && sec.lockHash),
       lockSalt: String(sec.lockSalt || ''),
       lockHash: String(sec.lockHash || ''),
-      lockTimeoutMin: Number(sec.lockTimeoutMin || 5)
+      lockTimeoutMin: Number(sec.lockTimeoutMin || 5),
+      bioEnabled: Boolean(sec.bioEnabled && sec.bioCredentialId),
+      bioCredentialId: String(sec.bioCredentialId || '')
     };
     return value;
   }
@@ -159,18 +161,27 @@
     settings: 'அமைப்புகள்'
   };
 
+  function setSidebarOpen(open) {
+    $('sidebar').classList.toggle('open', open);
+    if ($('sidebarBackdrop')) $('sidebarBackdrop').classList.toggle('show', open);
+  }
+
   function go(p) {
     document.querySelectorAll('.page').forEach(x => x.classList.toggle('active', x.id === 'page-' + p));
-    document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.page === p));
+    document.querySelectorAll('.nav-item, .bnav-item').forEach(x => {
+      if (x.dataset.page) x.classList.toggle('active', x.dataset.page === p);
+    });
     $('pageTitle').textContent = pages[p] || p;
-    $('sidebar').classList.remove('open');
+    setSidebarOpen(false);
     if (p === 'billing') renderBillSelectors();
     window.scrollTo(0, 0);
   }
 
   document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
-  $('menuBtn').onclick = () => $('sidebar').classList.toggle('open');
+  $('menuBtn').onclick = () => setSidebarOpen(!$('sidebar').classList.contains('open'));
+  if ($('moreMenuBtn')) $('moreMenuBtn').onclick = () => setSidebarOpen(true);
+  if ($('sidebarBackdrop')) $('sidebarBackdrop').onclick = () => setSidebarOpen(false);
   $('profileBtn').onclick = () => go('settings');
 
   function syncCartWithProducts() {
@@ -830,12 +841,20 @@
     $('storeGstin').value = db.settings.gstin || '';
     $('storeAddress').value = db.settings.address;
     $('printFormat').value = db.settings.printFormat || 'a4';
-    const locked = Boolean(db.security && db.security.lockEnabled);
-    $('lockStatusText').textContent = locked
-      ? 'App Lock இயக்கத்தில் உள்ளது (' + (db.security.lockTimeoutMin || 5) + ' நிமிடம் inactivity-ல் தானாகப் பூட்டும்).'
+    const pinLocked = Boolean(db.security && db.security.lockEnabled);
+    const bioLocked = Boolean(db.security && db.security.bioEnabled && db.security.bioCredentialId);
+    const anyLock = pinLocked || bioLocked;
+    $('lockStatusText').textContent = pinLocked
+      ? 'PIN Lock இயக்கத்தில் உள்ளது (' + (db.security.lockTimeoutMin || 5) + ' நிமிடம் inactivity-ல் தானாகப் பூட்டும்).'
       : 'App Lock நிறுத்தப்பட்டுள்ளது.';
-    $('disableLockBtn').hidden = !locked;
-    $('lockAppBtn').hidden = !locked;
+    $('disableLockBtn').hidden = !pinLocked;
+    if ($('bioStatusText')) {
+      $('bioStatusText').textContent = bioLocked
+        ? 'Fingerprint / Face ID பயோமெட்ரிக் லாகின் இயக்கத்தில் உள்ளது.'
+        : 'பயோமெட்ரிக் லாகின் அமைக்கப்படவில்லை (Chrome Android / Safari / Windows Hello ஆதரிக்கும்).';
+    }
+    if ($('disableBioBtn')) $('disableBioBtn').hidden = !bioLocked;
+    $('lockAppBtn').hidden = !anyLock;
   }
 
   function renderAll() {
@@ -1044,24 +1063,75 @@
     };
   }
 
-  // --- App Lock (PBKDF2-SHA256) ---
+  // --- App Lock (WebAuthn Biometric + PBKDF2-SHA256 PIN) ---
+  function hasAnyLock() {
+    if (!db || !db.security) return false;
+    return Boolean(db.security.lockEnabled || (db.security.bioEnabled && db.security.bioCredentialId));
+  }
+
   function showLockScreen() {
-    if (!db || !db.security || !db.security.lockEnabled) return;
+    if (!hasAnyLock()) return;
+    const pinOn = Boolean(db.security.lockEnabled);
+    const bioOn = Boolean(db.security.bioEnabled && db.security.bioCredentialId);
     $('unlockInput').value = '';
     $('unlockError').textContent = '';
+    if ($('bioUnlockBtn')) $('bioUnlockBtn').hidden = !bioOn;
+    if ($('lockDivider')) $('lockDivider').hidden = !(bioOn && pinOn);
+    $('unlockInput').hidden = !pinOn;
+    $('unlockBtn').hidden = !pinOn;
     $('lockScreen').hidden = false;
-    $('unlockInput').focus();
+    if (pinOn && !bioOn) $('unlockInput').focus();
   }
 
   function resetIdleTimer() {
     clearTimeout(idleTimer);
-    if (!db || !db.security || !db.security.lockEnabled) return;
+    if (!hasAnyLock()) return;
     const ms = Math.max(1, Number(db.security.lockTimeoutMin || 5)) * 60 * 1000;
     idleTimer = setTimeout(showLockScreen, ms);
   }
 
   ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, resetIdleTimer, { passive: true }));
   $('lockAppBtn').onclick = showLockScreen;
+
+  if ($('enableBioBtn')) {
+    $('enableBioBtn').onclick = async () => {
+      try {
+        if (!window.JKBiometric) throw new Error('Biometric module unavailable.');
+        const credId = await JKBiometric.register(db.settings.name || 'Store Owner');
+        db.security = { ...db.security, bioEnabled: true, bioCredentialId: credId };
+        if (await save()) { resetIdleTimer(); toast('பயோமெட்ரிக் லாகின் இயக்கப்பட்டது!'); }
+      } catch (err) {
+        console.error('Biometric setup failed', err);
+        toast('பயோமெட்ரிக் அமைக்க முடியவில்லை: ' + (err.message || 'இந்த சாதனத்தில் ஆதரவு இல்லை'));
+      }
+    };
+  }
+
+  if ($('disableBioBtn')) {
+    $('disableBioBtn').onclick = () => {
+      if (!confirm('பயோமெட்ரிக் லாகினை நீக்கவா?')) return;
+      db.security = { ...db.security, bioEnabled: false, bioCredentialId: '' };
+      save().then(ok => { if (ok) toast('பயோமெட்ரிக் லாகின் நீக்கப்பட்டது'); });
+    };
+  }
+
+  if ($('bioUnlockBtn')) {
+    $('bioUnlockBtn').onclick = async () => {
+      try {
+        const ok = await JKBiometric.authenticate(db.security.bioCredentialId);
+        if (ok) {
+          $('lockScreen').hidden = true;
+          $('unlockError').textContent = '';
+          resetIdleTimer();
+        } else {
+          $('unlockError').textContent = 'பயோமெட்ரிக் சரிபார்ப்பு தோல்வியடைந்தது.';
+        }
+      } catch (err) {
+        console.error('Biometric unlock failed', err);
+        $('unlockError').textContent = 'பயோமெட்ரிக் ரத்து செய்யப்பட்டது அல்லது தோல்வி.';
+      }
+    };
+  }
 
   $('setupLockBtn').onclick = () => {
     dialog('App Lock Passcode அமைக்க', [
@@ -1070,14 +1140,14 @@
     ], async v => {
       if (v.passcode.length < 4) return toast('குறைந்தது 4 எழுத்துக்கள் தேவை');
       const { salt, hash } = await JKCrypto.hashPasscode(v.passcode);
-      db.security = { lockEnabled: true, lockSalt: salt, lockHash: hash, lockTimeoutMin: v.timeout };
+      db.security = { ...db.security, lockEnabled: true, lockSalt: salt, lockHash: hash, lockTimeoutMin: v.timeout };
       if (await save()) { resetIdleTimer(); toast('App Lock இயக்கப்பட்டது'); }
     });
   };
 
   $('disableLockBtn').onclick = () => {
     if (!confirm('App Lock-ஐ நீக்கவா?')) return;
-    db.security = { lockEnabled: false, lockSalt: '', lockHash: '', lockTimeoutMin: 5 };
+    db.security = { ...db.security, lockEnabled: false, lockSalt: '', lockHash: '', lockTimeoutMin: 5 };
     save().then(ok => { if (ok) { clearTimeout(idleTimer); toast('App Lock நீக்கப்பட்டது'); } });
   };
 
@@ -1100,7 +1170,7 @@
     renderAll();
     renderBillSelectors();
     document.body.inert = false;
-    if (db.security.lockEnabled) showLockScreen();
+    if (hasAnyLock()) showLockScreen();
   }).catch(error => {
     console.error('Local database initialization failed', error);
     toast('உள்ளூர் தரவைத் திறக்க முடியவில்லை. Browser storage அனுமதியைச் சரிபார்க்கவும்.');

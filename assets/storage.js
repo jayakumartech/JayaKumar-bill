@@ -64,7 +64,9 @@
           (value.security.lockEnabled !== undefined && typeof value.security.lockEnabled !== 'boolean') ||
           (value.security.lockSalt !== undefined && typeof value.security.lockSalt !== 'string') ||
           (value.security.lockHash !== undefined && typeof value.security.lockHash !== 'string') ||
-          (value.security.lockTimeoutMin !== undefined && !isNonNegativeNumber(value.security.lockTimeoutMin))) {
+          (value.security.lockTimeoutMin !== undefined && !isNonNegativeNumber(value.security.lockTimeoutMin)) ||
+          (value.security.bioEnabled !== undefined && typeof value.security.bioEnabled !== 'boolean') ||
+          (value.security.bioCredentialId !== undefined && typeof value.security.bioCredentialId !== 'string')) {
         throw new Error('Stored workspace has invalid security metadata.');
       }
     }

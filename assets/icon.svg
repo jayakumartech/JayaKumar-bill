@@ -1,1 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#17243a"/><rect x="76" y="76" width="360" height="360" rx="82" fill="#3563e9"/><path d="M155 155h82v202h-82zm120 0h82v202h-82z" fill="#fff"/><path d="M237 237h38v38h-38z" fill="#b9ccff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="JayaKumar Bill Logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="94" fill="none" stroke="#60a5fa" stroke-opacity="0.22" stroke-width="6"/>
+  <!-- Invoice card -->
+  <path d="M138 112h196a30 30 0 0 1 30 30v246l-36-24-36 24-36-24-36 24-36-24-46 24V142a30 30 0 0 1 30-30z" fill="#ffffff"/>
+  <!-- Header accent strip -->
+  <path d="M138 112h196a30 30 0 0 1 30 30v36H138v-36a30 30 0 0 1 0-30z" fill="url(#accent)"/>
+  <circle cx="176" cy="145" r="10" fill="#fff" opacity="0.9"/>
+  <rect x="200" y="138" width="128" height="14" rx="7" fill="#fff" opacity="0.9"/>
+  <!-- Receipt lines -->
+  <rect x="174" y="210" width="110" height="14" rx="7" fill="#cbd5e1"/>
+  <rect x="174" y="242" width="154" height="14" rx="7" fill="#e2e8f0"/>
+  <rect x="174" y="274" width="126" height="14" rx="7" fill="#e2e8f0"/>
+  <!-- Rupee badge -->
+  <circle cx="342" cy="336" r="68" fill="url(#gold)"/>
+  <circle cx="342" cy="336" r="56" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="4"/>
+  <text x="342" y="362" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="78" font-weight="800" fill="#0f172a">₹</text>
+  <!-- Small checkmark / brand dot -->
+  <rect x="174" y="314" width="76" height="20" rx="10" fill="#10b981"/>
+</svg>

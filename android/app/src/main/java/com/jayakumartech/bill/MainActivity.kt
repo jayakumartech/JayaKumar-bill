@@ -2,18 +2,21 @@ package com.jayakumartech.bill
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import com.jayakumartech.bill.update.UpdateChecker
 import com.jayakumartech.bill.worker.BackupWorker
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private var authenticated = false
 
     private val appUrl = "https://jayakumartech.github.io/JayaKumar-bill/"
     private val trustedHosts = setOf("jayakumartech.github.io", "accounts.google.com")
@@ -49,6 +52,46 @@ class MainActivity : AppCompatActivity() {
         setContentView(webView)
 
         UpdateChecker.checkForUpdates(this, silentIfCurrent = true)
+        promptBiometricIfAvailable()
+    }
+
+    private fun promptBiometricIfAvailable() {
+        if (authenticated) return
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val manager = BiometricManager.from(this)
+        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            authenticated = true
+            return
+        }
+
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    authenticated = true
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                        errorCode == BiometricPrompt.ERROR_USER_CANCELED
+                    ) {
+                        finish()
+                    }
+                }
+            }
+        )
+
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("JayaKumar Bill")
+            .setSubtitle("தொடர Fingerprint / Screen Lock மூலம் திறக்கவும்")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(info)
     }
 
     @Deprecated("Deprecated in Java")

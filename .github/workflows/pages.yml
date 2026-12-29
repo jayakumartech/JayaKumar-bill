@@ -35,6 +35,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Validate JavaScript
         run: |
+          node --check assets/biometric.js
           node --check assets/crypto.js
           node --check assets/gdrive.js
           node --check assets/search.js
