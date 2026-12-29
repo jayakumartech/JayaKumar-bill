@@ -37,7 +37,8 @@ test('store can add product, customer, create invoice and reduce stock', async (
   await page.locator('#dialogSave').click();
 
   await page.locator('#nav [data-page="billing"]').click();
-  await page.locator('#billCustomer').selectOption({ label: 'Test Customer' });
+  const testCustomerVal = await page.locator('#billCustomer option').filter({ hasText: 'Test Customer' }).getAttribute('value');
+  await page.locator('#billCustomer').selectOption(testCustomerVal);
   const steelCupId = await page.locator('#billProduct option').filter({ hasText: 'Steel Cup' }).getAttribute('value');
   await page.locator('#billProduct').selectOption(steelCupId);
   await page.locator('#billQty').fill('2');
