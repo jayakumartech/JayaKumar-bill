@@ -827,27 +827,48 @@
     $('companyNameSide').textContent = db.settings.name;
   }
 
+  let reportRange = 'all';
   function renderReports() {
-    const active = db.invoices.filter(i => i.status === 'active');
-    const sales = active.reduce((a, i) => a + Number(i.total || 0), 0);
-    const purchases = db.purchases.reduce((a, p) => a + Number(p.total || 0), 0);
+    const activeAll = db.invoices.filter(i => i.status === 'active');
     const supplierDue = db.purchases.reduce((a, p) => a + purchaseDue(p), 0);
-    const expenses = db.expenses.reduce((a, e) => a + Number(e.amount || 0), 0);
-    const totalTax = round2(active.reduce((a, i) => a + Number(i.taxAmount || 0), 0));
+    let sales = activeAll.reduce((a, i) => a + Number(i.total || 0), 0);
+    let purchases = db.purchases.reduce((a, p) => a + Number(p.total || 0), 0);
+    let expenses = db.expenses.reduce((a, e) => a + Number(e.amount || 0), 0);
+    let billCount = activeAll.length;
+    let avgBill = billCount ? sales / billCount : 0;
+    let totalTax = round2(activeAll.reduce((a, i) => a + Number(i.taxAmount || 0), 0));
+    if (window.JKReports && $('advancedReportsRoot')) {
+      const data = JKReports.renderAdvancedReports($('advancedReportsRoot'), db, reportRange);
+      sales = data.sales;
+      purchases = data.purchaseTotal;
+      expenses = data.expenseTotal;
+      billCount = data.billCount;
+      avgBill = data.avgBill;
+      totalTax = round2(data.gstSlabs.reduce((a, s) => a + Number(s.tax || 0), 0));
+    }
     const taxable = round2(sales - totalTax);
     const cgst = round2(totalTax / 2);
     const sgst = round2(totalTax - cgst);
     $('reportSales').textContent = money(sales);
-    $('reportBills').textContent = active.length + ' active பில்கள்';
+    $('reportBills').textContent = billCount + ' active பில்கள்';
     $('reportPurchases').textContent = money(purchases);
     if ($('reportSupplierDue')) $('reportSupplierDue').textContent = 'Supplier பாக்கி: ' + money(supplierDue);
     $('reportExpenses').textContent = money(expenses);
     $('reportNet').textContent = money(sales - purchases - expenses);
-    $('reportAverage').textContent = 'சராசரி பில்: ' + money(active.length ? sales / active.length : 0);
+    $('reportAverage').textContent = 'சராசரி பில்: ' + money(avgBill);
     if ($('gstTaxable')) $('gstTaxable').textContent = money(taxable);
     if ($('gstCgst')) $('gstCgst').textContent = money(cgst);
     if ($('gstSgst')) $('gstSgst').textContent = money(sgst);
     if ($('gstTotal')) $('gstTotal').textContent = money(totalTax);
+  }
+  if ($('reportFilterBar')) {
+    $('reportFilterBar').querySelectorAll('[data-range]').forEach(btn => {
+      btn.onclick = () => {
+        reportRange = btn.dataset.range;
+        $('reportFilterBar').querySelectorAll('[data-range]').forEach(b => b.classList.toggle('active', b === btn));
+        renderReports();
+      };
+    });
   }
 
   function renderSettings() {
@@ -1182,18 +1203,38 @@
     $('openInvoiceEditorBtn').onclick = () => go('invoice-editor');
   }
 
+  // --- Liquid Glass Dark / Light Theme Toggle ---
+  function applyTheme(mode) {
+    const m = mode === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', m);
+    try { localStorage.setItem('jk_bill_theme', m); } catch (_) {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', m === 'dark' ? '#07090f' : '#f1f5f9');
+    if ($('themeToggleBtn')) $('themeToggleBtn').textContent = m === 'dark' ? '☀️' : '🌙';
+    if (window.AndroidTheme && typeof window.AndroidTheme.setDarkBars === 'function') {
+      try { window.AndroidTheme.setDarkBars(m === 'dark'); } catch (_) {}
+    }
+  }
+  const savedTheme = (() => { try { return localStorage.getItem('jk_bill_theme') || 'dark'; } catch (_) { return 'dark'; } })();
+  applyTheme(savedTheme);
+  if ($('themeToggleBtn')) {
+    $('themeToggleBtn').onclick = () => {
+      const curr = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      applyTheme(curr === 'dark' ? 'light' : 'dark');
+    };
+  }
+
   // --- In-App Update Center & Release Notes ---
   const RELEASE_NOTES_HTML =
     '<div class="release-notes" style="font-size:13px;line-height:1.55">' +
+    '<p><strong>v1.1.0 — Liquid Glass Dark UX & Business Reports</strong></p>' +
+    '<ul><li><b>Apple iOS Liquid Glass Dark Theme</b> (Inter + Noto Sans Tamil, backdrop blur, Light/Dark toggle ☀️/🌙).</li>' +
+    '<li><b>Vyapar/Tally-style Reports:</b> Date-range filter, 7-day Sales Trend chart, Payment Mode breakdown, GSTR-1 slab table (0/5/12/18/28%), Top Selling Products, Udhaar Aging &amp; Stock Valuation.</li></ul>' +
     '<p><strong>v1.0.9 — Auto-Tamil Converter & Drag-and-Drop Invoice Editor</strong></p>' +
-    '<ul><li><b>Auto English/Tanglish → Tamil:</b> <code>bero</code>→பீரோ, <code>chair</code>→நாற்காலி, <code>brass vessel</code>→பித்தளை பாத்திரம், <code>cooker</code>→குக்கர் — இங்கிலீஷில் டைப் செய்யும்போது தமிழ் பெயர் தானாக நிரம்பி இரண்டும் சேமிக்கப்படும்.</li>' +
-    '<li><b>Full Drag-and-Drop Invoice Editor:</b> பிரிவுகளை இழுத்து வரிசைப்படுத்தலாம், A4/A5/Thermal 80mm/58mm, நிறம், Logo, Bank/UPI, Watermark, Terms, கையொப்பம் &amp; <b>Reset</b> button.</li></ul>' +
+    '<ul><li><b>Auto English/Tanglish → Tamil:</b> <code>bero</code>→பீரோ, <code>chair</code>→நாற்காலி, <code>brass vessel</code>→பித்தளை பாத்திரம், <code>cooker</code>→குக்கர்.</li>' +
+    '<li><b>Drag-and-Drop Invoice Editor:</b> A4/A5/Thermal, நிறம், Logo, Bank/UPI, Watermark, Reset.</li></ul>' +
     '<p><strong>v1.0.8 — Status Bar / Notification Bar Fix</strong></p>' +
-    '<ul><li>Android 15/16 edge-to-edge திரைகளில் மேல் பட்டை notification bar-க்கு அடியில் மறையாமல் இருக்க <b>WindowInsetsCompat</b> சரி செய்யப்பட்டது.</li></ul>' +
-    '<p><strong>v1.0.7 — In-App Update & Release Notes</strong></p>' +
-    '<ul><li>Settings உள்ளே இருந்தே <b>Update சரிபார்</b> தட்டி புதிய APK-ஐ update செய்யலாம்.</li></ul>' +
-    '<p><strong>v1.0.6 — Native Biometric & Mobile UI Fixes</strong></p>' +
-    '<ul><li>Android APK native <b>Fingerprint / Face / Screen Lock</b> bridge + UI fixes.</li></ul>' +
+    '<ul><li>Android 15/16 edge-to-edge <b>WindowInsetsCompat</b> fix.</li></ul>' +
     '</div>';
 
   function updateVersionLabel() {
@@ -1206,7 +1247,7 @@
         return;
       } catch (_) {}
     }
-    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v14 (Auto-update enabled)';
+    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v15 (Auto-update enabled)';
   }
   updateVersionLabel();
 

@@ -1,6 +1,17 @@
 # JayaKumar Bill — Release Notes / அப்டேட் குறிப்புகள்
 
-## v1.0.9 (Latest)
+## v1.1.0 (Latest)
+- **Apple iOS Liquid Glass Dark Theme (with Light/Dark toggle ☀️/🌙):**
+  - `website-builder-liquid-glass` & `web-app-development` skills படி முழு UX redesign: `#07090f` obsidian surfaces, `backdrop-filter: blur(20px) saturate(180%)`, Inter + Noto Sans Tamil typography, specular glass borders, `44px` minimum mobile touch targets, `prefers-reduced-motion` support.
+  - Complete SEO, Open Graph & Twitter Card metadata + Android `AndroidTheme` live status/nav bar color sync.
+- **Vyapar / myBillBook / TallyPrime-Style Business Reports (`assets/reports.js`):**
+  - Date-range filters (`மொத்தம்`, `இன்று`, `7 நாட்கள்`, `இந்த மாதம்`, `கடந்த மாதம்`).
+  - 7-day **Sales Trend** bar chart & **Net Margin %**.
+  - **Payment Mode Breakdown** (Cash / UPI / Bank Transfer / Card / Credit).
+  - **GSTR-1 Style Slab-wise GST Table** (`0%`, `5%`, `12%`, `18%`, `28%`).
+  - **Top-Selling Products**, **Customer Udhaar Aging**, and **Stock Valuation / Low-Stock Reorder Alert**.
+
+## v1.0.9
 - **Auto English/Tanglish → Tamil Converter (`assets/search.js`):**
   - 120+ retail/furniture/metal/vessel/appliance/grocery/customer சொற்கள் + offline phonetic transliteration.
   - உம்: `bero` → `பீரோ`, `chair` → `நாற்காலி`, `brass vessel` → `பித்தளை பாத்திரம்`, `cooker` → `குக்கர்`, `5L steel cooker` → `5L எஃகு குக்கர்`.

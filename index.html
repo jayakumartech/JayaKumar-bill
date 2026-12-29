@@ -1,17 +1,28 @@
 <!doctype html>
-<html lang="ta">
+<html lang="ta" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#07090f">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon.svg">
-  <meta name="description" content="JayaKumar Bill — Local-first Tamil & English billing, GST, stock and backup manager">
-  <title>JayaKumar Bill</title>
+  <link rel="canonical" href="https://jayakumartech.github.io/JayaKumar-bill/">
+  <meta name="description" content="JayaKumar Bill — Local-first Tamil & English billing, GST, GSTR-1 reports, drag-and-drop invoice editor, stock & encrypted backup manager">
+  <meta property="og:title" content="JayaKumar Bill — Smart Tamil & English GST Billing">
+  <meta property="og:description" content="Offline-ready retail billing, auto-Tamil converter, drag-and-drop invoice editor, GSTR-1 slab reports, biometric lock & encrypted backups.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jayakumartech.github.io/JayaKumar-bill/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="JayaKumar Bill">
+  <meta name="twitter:description" content="Local-first Tamil & English GST billing, stock & encrypted backup suite.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>JayaKumar Bill — Smart GST Billing</title>
   <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -100,6 +111,7 @@
       </div>
       <div class="top-actions">
         <span class="status-pill"><i></i> Local mode</span>
+        <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Toggle Light/Dark theme" title="Theme மாற்று">☀️</button>
         <button class="lock-pill" id="lockAppBtn" hidden aria-label="Lock App">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"/></svg>
           <span>Lock</span>
@@ -388,6 +400,14 @@
         <button class="secondary" id="exportBtn">↓ CSV Export</button>
       </div>
 
+      <div class="report-filters" id="reportFilterBar">
+        <button type="button" class="filter-pill active" data-range="all">மொத்தம்</button>
+        <button type="button" class="filter-pill" data-range="today">இன்று</button>
+        <button type="button" class="filter-pill" data-range="7d">7 நாட்கள்</button>
+        <button type="button" class="filter-pill" data-range="month">இந்த மாதம்</button>
+        <button type="button" class="filter-pill" data-range="lastmonth">கடந்த மாதம்</button>
+      </div>
+
       <div class="stats">
         <article class="stat stat-blue"><div class="stat-top"><span>மொத்த விற்பனை</span></div><strong id="reportSales">₹0.00</strong><small id="reportBills">0 active பில்கள்</small></article>
         <article class="stat stat-purple"><div class="stat-top"><span>மொத்த கொள்முதல்</span></div><strong id="reportPurchases">₹0.00</strong><small id="reportSupplierDue">Supplier பாக்கி: ₹0.00</small></article>
@@ -401,6 +421,8 @@
         <article class="stat"><div class="stat-top"><span>SGST</span></div><strong id="gstSgst">₹0.00</strong><small>State tax</small></article>
         <article class="stat"><div class="stat-top"><span>மொத்த GST</span></div><strong id="gstTotal">₹0.00</strong><small>GSTR summary</small></article>
       </div>
+
+      <div id="advancedReportsRoot"></div>
 
       <div class="panel-grid">
         <div class="panel">
@@ -563,6 +585,7 @@
 <script src="assets/gdrive.js"></script>
 <script src="assets/search.js"></script>
 <script src="assets/invoice-editor.js"></script>
+<script src="assets/reports.js"></script>
 <script src="assets/storage.js"></script>
 <script src="assets/app.js"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>

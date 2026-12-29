@@ -23,6 +23,7 @@ import com.jayakumartech.bill.worker.BackupWorker
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private lateinit var rootContainer: FrameLayout
     private var authenticated = false
 
     private val appUrl = "https://jayakumartech.github.io/JayaKumar-bill/"
@@ -33,11 +34,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         BackupWorker.scheduleDaily(this)
 
-        // Ensure consistent edge-to-edge behavior across Android 8–16 and dark icons on light bars
+        // Ensure consistent edge-to-edge behavior across Android 8–16 (dark Liquid Glass default)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.isAppearanceLightStatusBars = true
-        controller.isAppearanceLightNavigationBars = true
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
 
         webView = WebView(this).apply {
             webViewClient = object : WebViewClient() {
@@ -62,11 +63,12 @@ class MainActivity : AppCompatActivity() {
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             addJavascriptInterface(AndroidBiometricBridge(), "AndroidBiometric")
             addJavascriptInterface(AndroidUpdaterBridge(), "AndroidUpdater")
+            addJavascriptInterface(AndroidThemeBridge(), "AndroidTheme")
             loadUrl(appUrl)
         }
 
-        val rootContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#F1F5F9"))
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#07090F"))
             addView(
                 webView,
                 FrameLayout.LayoutParams(
@@ -179,6 +181,20 @@ class MainActivity : AppCompatActivity() {
         fun checkForUpdates() {
             runOnUiThread {
                 UpdateChecker.checkForUpdates(this@MainActivity, silentIfCurrent = false)
+            }
+        }
+    }
+
+    inner class AndroidThemeBridge {
+        @JavascriptInterface
+        fun setDarkBars(isDark: Boolean) {
+            runOnUiThread {
+                val controller = WindowInsetsControllerCompat(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+                if (this@MainActivity::rootContainer.isInitialized) {
+                    rootContainer.setBackgroundColor(Color.parseColor(if (isDark) "#07090F" else "#F1F5F9"))
+                }
             }
         }
     }
