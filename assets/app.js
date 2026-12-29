@@ -158,12 +158,40 @@
     expenses: 'செலவுகள்',
     stock: 'Stock',
     reports: 'அறிக்கைகள்',
+    'invoice-editor': 'Invoice Editor',
     settings: 'அமைப்புகள்'
   };
 
   function setSidebarOpen(open) {
     $('sidebar').classList.toggle('open', open);
     if ($('sidebarBackdrop')) $('sidebarBackdrop').classList.toggle('show', open);
+  }
+
+  let invEditorHandle = null;
+  function mountInvoiceEditorPage() {
+    const root = $('invoiceEditorRoot');
+    if (!root || !window.JKInvoiceEditor) return;
+    invEditorHandle = JKInvoiceEditor.mountEditor(root, {
+      getTemplate: () => db.settings.invoiceTemplate,
+      getSettings: () => db.settings,
+      getSampleInvoice: () => {
+        const last = db.invoices.slice(-1)[0];
+        return last || JKInvoiceEditor.buildSampleInvoice(db.settings);
+      },
+      onSave: async tpl => {
+        db.settings.invoiceTemplate = tpl;
+        db.settings.printFormat = tpl.paperSize;
+        if ($('printFormat')) $('printFormat').value = tpl.paperSize;
+        if (await save()) toast('Invoice Template சேமிக்கப்பட்டது');
+      },
+      onReset: async tpl => {
+        db.settings.invoiceTemplate = tpl;
+        db.settings.printFormat = tpl.paperSize;
+        if ($('printFormat')) $('printFormat').value = tpl.paperSize;
+        if (await save()) toast('Invoice Template இயல்புநிலைக்கு மீட்டமைக்கப்பட்டது');
+      },
+      onTestPrint: (sample, tpl) => printInvoice(sample, tpl)
+    });
   }
 
   function go(p) {
@@ -174,6 +202,7 @@
     $('pageTitle').textContent = pages[p] || p;
     setSidebarOpen(false);
     if (p === 'billing') renderBillSelectors();
+    if (p === 'invoice-editor') mountInvoiceEditorPage();
     window.scrollTo(0, 0);
   }
 
@@ -211,15 +240,25 @@
     const enInput = $('f_name');
     const taInput = $('f_nameTa');
     if (enInput && taInput && window.JKSearch) {
-      enInput.addEventListener('blur', () => {
-        if (!taInput.value.trim()) {
-          const suggested = JKSearch.suggestTamilName(enInput.value);
-          if (suggested) taInput.value = suggested;
+      let taManuallyEdited = Boolean(taInput.value.trim());
+      taInput.addEventListener('input', () => {
+        taManuallyEdited = Boolean(taInput.value.trim());
+      });
+      const autoConvert = () => {
+        if (!taManuallyEdited) {
+          taInput.value = JKSearch.suggestTamilName(enInput.value);
         }
+      };
+      enInput.addEventListener('input', autoConvert);
+      enInput.addEventListener('blur', () => {
+        if (!taInput.value.trim()) autoConvert();
       });
     }
     const submit = e => {
       e.preventDefault();
+      if (enInput && taInput && window.JKSearch && enInput.value.trim() && !taInput.value.trim()) {
+        taInput.value = JKSearch.suggestTamilName(enInput.value);
+      }
       const v = {};
       for (const f of fields) {
         const el = $('f_' + f.id);
@@ -737,44 +776,20 @@
     };
   }
 
-  function printInvoice(inv) {
+  function printInvoice(inv, overrideTpl) {
     if (!inv) return;
     const w = window.open('', '_blank');
     if (!w) return toast('Print திறக்க browser popup அனுமதி கொடுக்கவும்');
-    const fmt = db.settings.printFormat || 'a4';
-    const isThermal = fmt === 'thermal80' || fmt === 'thermal58';
-    const widthCss = fmt === 'thermal58' ? '54mm' : (fmt === 'thermal80' ? '76mm' : '760px');
-    const fontCss = isThermal ? '11px monospace' : '14px Arial,sans-serif';
-    const due = invoiceDue(inv);
-    const gstHalf = round2((inv.taxAmount || 0) / 2);
-    const docTitle = inv.status === 'quotation' ? 'QUOTATION / ESTIMATE' : 'INVOICE';
-    const cancelledHtml = inv.status === 'cancelled'
-      ? '<p style="color:#b8313e;font-weight:bold;text-align:center;border:1px solid #b8313e;padding:4px">CANCELLED' + (inv.cancelReason ? ': ' + esc(inv.cancelReason) : '') + '</p>'
+    const tpl = overrideTpl || (window.JKInvoiceEditor ? JKInvoiceEditor.normalizeTemplate(db.settings.invoiceTemplate, db.settings.printFormat) : null);
+    const cust = db.customers.find(c => c.name === inv.customer || (window.JKSearch && JKSearch.displayLabel(c) === inv.customer)) || null;
+    const markup = window.JKInvoiceEditor
+      ? JKInvoiceEditor.renderInvoiceMarkup(inv, db.settings, tpl, cust, db.products)
       : '';
+    const pageSize = tpl ? (tpl.paperSize === 'thermal58' ? '58mm auto' : (tpl.paperSize === 'thermal80' ? '80mm auto' : (tpl.paperSize === 'a5' ? 'A5' : 'A4'))) : 'A4';
     w.document.write(
       '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(inv.number) + '</title>' +
-      '<style>body{font:' + fontCss + ';max-width:' + widthCss + ';margin:' + (isThermal ? '8px auto' : '30px auto') + ';color:#172033;padding:4px}' +
-      'h1,h2{margin:0 0 4px}.top{display:flex;justify-content:space-between;flex-wrap:wrap;border-bottom:2px solid #222;padding-bottom:10px;gap:8px}' +
-      'table{width:100%;border-collapse:collapse;margin-top:14px}td,th{padding:' + (isThermal ? '4px 2px' : '10px') + ';border-bottom:1px solid #ddd;text-align:left}' +
-      '.right{text-align:right}.total{margin:14px 0 0 auto;width:' + (isThermal ? '100%' : '270px') + '}' +
-      '.total div{display:flex;justify-content:space-between;padding:4px 0}.grand{font-size:' + (isThermal ? '14px' : '19px') + ';font-weight:bold;border-top:2px solid #222;padding-top:6px}' +
-      '.thanks{text-align:center;margin-top:24px}</style></head><body>' +
-      cancelledHtml +
-      '<div class="top"><div><h1>' + esc(db.settings.name) + '</h1><p style="margin:0">' + esc(db.settings.address) +
-      (db.settings.phone ? '<br>' + esc(db.settings.phone) : '') +
-      (db.settings.gstin ? '<br>GSTIN: ' + esc(db.settings.gstin) : '') +
-      '</p></div><div><h2>' + docTitle + '</h2><b>' + esc(inv.number) + '</b><br>' + new Date(inv.date).toLocaleString('en-IN') + '</div></div>' +
-      '<p><b>Customer:</b> ' + esc(inv.customer) + '</p>' +
-      '<table><thead><tr><th>Item</th><th>Rate</th><th>Qty</th><th class="right">Amt</th></tr></thead><tbody>' +
-      inv.items.map(x => '<tr><td>' + esc(x.name) + (x.hsn ? '<br><small>HSN: ' + esc(x.hsn) + '</small>' : '') + '</td><td>' + money(x.price) + '</td><td>' + x.qty + '</td><td class="right">' + money(x.price * x.qty) + '</td></tr>').join('') +
-      '</tbody></table><div class="total">' +
-      '<div><span>Subtotal</span><b>' + money(inv.subtotal) + '</b></div>' +
-      (inv.discount > 0 ? '<div><span>Discount</span><b>-' + money(inv.discount) + '</b></div>' : '') +
-      (inv.gstRate > 0 ? '<div><span>CGST (' + (inv.gstRate / 2) + '%)</span><b>' + money(gstHalf) + '</b></div><div><span>SGST (' + (inv.gstRate / 2) + '%)</span><b>' + money(round2(inv.taxAmount - gstHalf)) + '</b></div>' : '') +
-      '<div class="grand"><span>Total</span><b>' + money(inv.total) + '</b></div>' +
-      (inv.status !== 'quotation' ? '<div><span>Payment</span><b>' + esc(inv.payment) + '</b></div>' : '') +
-      (inv.status !== 'quotation' && (inv.payment === 'Credit / Udhaar' || due > 0) ? '<div><span>Paid</span><b>' + money(inv.paidAmount) + '</b></div><div><span>Balance Due</span><b>' + money(due) + '</b></div>' : '') +
-      '</div><p class="thanks">நன்றி! மீண்டும் வருக.</p><script>window.onload=()=>window.print()<\/script></body></html>'
+      '<style>@page{size:' + pageSize + ';margin:8mm}*{box-sizing:border-box}body{margin:0;padding:8px;background:#fff;color:#0f172a}@media print{body{padding:0}}</style>' +
+      '</head><body>' + markup + '<script>window.onload=()=>window.print()<\/script></body></html>'
     );
     w.document.close();
   }
@@ -1163,22 +1178,22 @@
   };
   $('unlockInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('unlockBtn').click(); });
 
+  if ($('openInvoiceEditorBtn')) {
+    $('openInvoiceEditorBtn').onclick = () => go('invoice-editor');
+  }
+
   // --- In-App Update Center & Release Notes ---
   const RELEASE_NOTES_HTML =
     '<div class="release-notes" style="font-size:13px;line-height:1.55">' +
+    '<p><strong>v1.0.9 — Auto-Tamil Converter & Drag-and-Drop Invoice Editor</strong></p>' +
+    '<ul><li><b>Auto English/Tanglish → Tamil:</b> <code>bero</code>→பீரோ, <code>chair</code>→நாற்காலி, <code>brass vessel</code>→பித்தளை பாத்திரம், <code>cooker</code>→குக்கர் — இங்கிலீஷில் டைப் செய்யும்போது தமிழ் பெயர் தானாக நிரம்பி இரண்டும் சேமிக்கப்படும்.</li>' +
+    '<li><b>Full Drag-and-Drop Invoice Editor:</b> பிரிவுகளை இழுத்து வரிசைப்படுத்தலாம், A4/A5/Thermal 80mm/58mm, நிறம், Logo, Bank/UPI, Watermark, Terms, கையொப்பம் &amp; <b>Reset</b> button.</li></ul>' +
     '<p><strong>v1.0.8 — Status Bar / Notification Bar Fix</strong></p>' +
-    '<ul><li>Android 15/16 edge-to-edge திரைகளில் மேல் பட்டை notification bar-க்கு அடியில் மறையாமல் இருக்க <b>WindowInsetsCompat</b> (status bar, camera cutout, bottom gesture bar, keyboard) சரி செய்யப்பட்டது.</li>' +
-    '<li>Light status bar + dark icons + PWA <code>safe-area-inset-top</code> ஆதரவு.</li></ul>' +
+    '<ul><li>Android 15/16 edge-to-edge திரைகளில் மேல் பட்டை notification bar-க்கு அடியில் மறையாமல் இருக்க <b>WindowInsetsCompat</b> சரி செய்யப்பட்டது.</li></ul>' +
     '<p><strong>v1.0.7 — In-App Update & Release Notes</strong></p>' +
-    '<ul><li>Settings உள்ளே இருந்தே <b>Update சரிபார்</b> தட்டி புதிய APK-ஐ update செய்யலாம்.</li>' +
-    '<li>ஒவ்வொரு release-லும் உண்மையான மாற்றங்களின் குறிப்புகள் தானாகச் சேரும்.</li></ul>' +
+    '<ul><li>Settings உள்ளே இருந்தே <b>Update சரிபார்</b> தட்டி புதிய APK-ஐ update செய்யலாம்.</li></ul>' +
     '<p><strong>v1.0.6 — Native Biometric & Mobile UI Fixes</strong></p>' +
-    '<ul><li>Android APK-க்குள் native <b>Fingerprint / Face / Screen Lock</b> (BiometricPrompt) bridge.</li>' +
-    '<li><code>[hidden]</code> button fix, clean rounded toast, untruncated Tamil header, equal-height KPI cards.</li></ul>' +
-    '<p><strong>v1.0.5 — Responsive Redesign & Logo</strong></p>' +
-    '<ul><li>புதிய brand logo, Desktop sidebar, Tablet layout & Mobile bottom navigation bar.</li></ul>' +
-    '<p><strong>v1.0.3 — HSN / GST / Quotations</strong></p>' +
-    '<ul><li>Per-product HSN/GST%, Quotations (<code>QT-0001</code> → <code>JB-xxxx</code>), Supplier edit &amp; dues, GST Summary.</li></ul>' +
+    '<ul><li>Android APK native <b>Fingerprint / Face / Screen Lock</b> bridge + UI fixes.</li></ul>' +
     '</div>';
 
   function updateVersionLabel() {
@@ -1191,7 +1206,7 @@
         return;
       } catch (_) {}
     }
-    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v13 (Auto-update enabled)';
+    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v14 (Auto-update enabled)';
   }
   updateVersionLabel();
 

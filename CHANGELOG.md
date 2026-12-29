@@ -1,6 +1,17 @@
 # JayaKumar Bill — Release Notes / அப்டேட் குறிப்புகள்
 
-## v1.0.8 (Latest)
+## v1.0.9 (Latest)
+- **Auto English/Tanglish → Tamil Converter (`assets/search.js`):**
+  - 120+ retail/furniture/metal/vessel/appliance/grocery/customer சொற்கள் + offline phonetic transliteration.
+  - உம்: `bero` → `பீரோ`, `chair` → `நாற்காலி`, `brass vessel` → `பித்தளை பாத்திரம்`, `cooker` → `குக்கர்`, `5L steel cooker` → `5L எஃகு குக்கர்`.
+  - இங்கிலீஷில் டைப் செய்யும்போது தமிழ் பெயர் தானாக நிரம்பி, **English + Tamil இரண்டும் சேமிக்கப்படும்** (கைமுறையாக மாற்றினாலும் மதிக்கப்படும்).
+- **Full Drag-and-Drop Invoice Editor (`assets/invoice-editor.js`):**
+  - 8 பில் பிரிவுகளை drag ⋮⋮ அல்லது `↑ ↓` மூலம் வரிசைப்படுத்தலாம் + ஒவ்வொன்றையும் show/hide செய்யலாம்.
+  - A4, A5, Thermal 80mm, Thermal 58mm paper sizes, Table styles (Striped/Grid/Minimal), Header alignment, Logo size, Font size slider, Accent Color presets.
+  - 14+ field toggles, Watermark, Bank Name/Branch/A/C/IFSC, UPI ID, Terms & Conditions, Authorized & Customer Signatures, Thank You Footer.
+  - Live Preview, `Template சேமி`, `Test Print`, மற்றும் தனி **`இயல்புநிலைக்கு மீட்டமை (Reset)`** button.
+
+## v1.0.8
 - **Android Status Bar / Notification Bar Overlap Fix:**
   - Android 15/16 edge-to-edge திரைகளில் ஆப்பின் மேல் பட்டை (topbar) notification bar-க்கு அடியில் மறைந்த பிரச்சனையை **`WindowInsetsCompat` (status bar + camera cutout + bottom gesture bar + keyboard IME)** மூலம் நிரந்தரமாகச் சரிசெய்யப்பட்டது.
   - Light `#F1F5F9` status bar + dark icons + PWA safe-area CSS (`env(safe-area-inset-top)`).

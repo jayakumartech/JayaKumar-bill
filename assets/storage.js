@@ -52,8 +52,11 @@
       throw new Error('Stored workspace has invalid settings gstin.');
     }
     if (value.settings.printFormat !== undefined &&
-        !['a4', 'thermal80', 'thermal58'].includes(value.settings.printFormat)) {
+        !['a4', 'a5', 'thermal80', 'thermal58'].includes(value.settings.printFormat)) {
       throw new Error('Stored workspace has invalid print format.');
+    }
+    if (value.settings.invoiceTemplate !== undefined && !isPlainObject(value.settings.invoiceTemplate)) {
+      throw new Error('Stored workspace has invalid invoice template.');
     }
     if (value.invoiceSeq !== undefined &&
         (!Number.isInteger(value.invoiceSeq) || value.invoiceSeq < 0)) {

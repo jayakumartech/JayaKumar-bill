@@ -70,6 +70,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 15v-4m4 4V8m4 7v-2"/></svg>
         <span>அறிக்கைகள்</span>
       </button>
+      <button class="nav-item" data-page="invoice-editor">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M14.5 3.5l6 6L9 21H3v-6L14.5 3.5z"/></svg>
+        <span>Invoice Editor</span>
+      </button>
       <button class="nav-item" data-page="settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.4-2.5a7.7 7.7 0 0 0 0-2l2-1.5-2-3.5-2.3.8a7.4 7.4 0 0 0-1.7-1L15 3h-6l-.4 2.8a7.4 7.4 0 0 0-1.7 1L4.6 6 2.6 9.5l2 1.5a7.7 7.7 0 0 0 0 2l-2 1.5 2 3.5 2.3-.8a7.4 7.4 0 0 0 1.7 1L9 21h6l.4-2.8a7.4 7.4 0 0 0 1.7-1l2.3.8 2-3.5z"/></svg>
         <span>அமைப்புகள்</span>
@@ -445,10 +449,14 @@
           <label for="printFormat">Print layout</label>
           <select id="printFormat">
             <option value="a4">A4 Invoice</option>
+            <option value="a5">A5 Half Sheet</option>
             <option value="thermal80">Thermal 80mm Receipt</option>
             <option value="thermal58">Thermal 58mm Receipt</option>
           </select>
-          <button class="primary full" id="saveSettingsBtn">அமைப்புகளைச் சேமி</button>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="primary" id="saveSettingsBtn">அமைப்புகளைச் சேமி</button>
+            <button class="secondary" type="button" id="openInvoiceEditorBtn">Invoice Editor திற</button>
+          </div>
         </div>
 
         <div class="panel">
@@ -554,6 +562,7 @@
 <script src="assets/crypto.js"></script>
 <script src="assets/gdrive.js"></script>
 <script src="assets/search.js"></script>
+<script src="assets/invoice-editor.js"></script>
 <script src="assets/storage.js"></script>
 <script src="assets/app.js"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
