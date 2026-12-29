@@ -2,16 +2,22 @@ package com.jayakumartech.bill
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.jayakumartech.bill.update.UpdateChecker
 import com.jayakumartech.bill.worker.BackupWorker
 
@@ -26,6 +32,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         BackupWorker.scheduleDaily(this)
+
+        // Ensure consistent edge-to-edge behavior across Android 8–16 and dark icons on light bars
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
 
         webView = WebView(this).apply {
             webViewClient = object : WebViewClient() {
@@ -52,7 +64,29 @@ class MainActivity : AppCompatActivity() {
             addJavascriptInterface(AndroidUpdaterBridge(), "AndroidUpdater")
             loadUrl(appUrl)
         }
-        setContentView(webView)
+
+        val rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
+            addView(
+                webView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        setContentView(rootContainer)
 
         UpdateChecker.checkForUpdates(this, silentIfCurrent = true)
         promptBiometricIfAvailable(closeOnCancel = true)

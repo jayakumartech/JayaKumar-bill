@@ -1,4 +1,4 @@
-const CACHE='jk-bill-shell-v12';
+const CACHE='jk-bill-shell-v13';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./assets/app.css','./assets/biometric.js','./assets/crypto.js','./assets/gdrive.js','./assets/search.js','./assets/app.js','./assets/storage.js','./assets/icon.svg'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()))});

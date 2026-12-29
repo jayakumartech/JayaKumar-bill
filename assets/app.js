@@ -1166,6 +1166,9 @@
   // --- In-App Update Center & Release Notes ---
   const RELEASE_NOTES_HTML =
     '<div class="release-notes" style="font-size:13px;line-height:1.55">' +
+    '<p><strong>v1.0.8 — Status Bar / Notification Bar Fix</strong></p>' +
+    '<ul><li>Android 15/16 edge-to-edge திரைகளில் மேல் பட்டை notification bar-க்கு அடியில் மறையாமல் இருக்க <b>WindowInsetsCompat</b> (status bar, camera cutout, bottom gesture bar, keyboard) சரி செய்யப்பட்டது.</li>' +
+    '<li>Light status bar + dark icons + PWA <code>safe-area-inset-top</code> ஆதரவு.</li></ul>' +
     '<p><strong>v1.0.7 — In-App Update & Release Notes</strong></p>' +
     '<ul><li>Settings உள்ளே இருந்தே <b>Update சரிபார்</b> தட்டி புதிய APK-ஐ update செய்யலாம்.</li>' +
     '<li>ஒவ்வொரு release-லும் உண்மையான மாற்றங்களின் குறிப்புகள் தானாகச் சேரும்.</li></ul>' +
@@ -1188,7 +1191,7 @@
         return;
       } catch (_) {}
     }
-    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v12 (Auto-update enabled)';
+    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v13 (Auto-update enabled)';
   }
   updateVersionLabel();
 

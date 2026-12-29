@@ -1,6 +1,11 @@
 # JayaKumar Bill — Release Notes / அப்டேட் குறிப்புகள்
 
-## v1.0.7 (Latest)
+## v1.0.8 (Latest)
+- **Android Status Bar / Notification Bar Overlap Fix:**
+  - Android 15/16 edge-to-edge திரைகளில் ஆப்பின் மேல் பட்டை (topbar) notification bar-க்கு அடியில் மறைந்த பிரச்சனையை **`WindowInsetsCompat` (status bar + camera cutout + bottom gesture bar + keyboard IME)** மூலம் நிரந்தரமாகச் சரிசெய்யப்பட்டது.
+  - Light `#F1F5F9` status bar + dark icons + PWA safe-area CSS (`env(safe-area-inset-top)`).
+
+## v1.0.7
 - **In-App Update Center (Settings → App Updates & Release Notes):**
   - இப்போது GitHub-க்குப் போகாமலேயே, ஆப்பின் உள்ளே இருந்தே **`Update சரிபார்`** தட்டி புதிய APK-ஐப் பதிவிறக்கி update செய்யலாம்.
   - தற்போதைய installed version & சமீபத்திய release notes ஆப்பிற்குள்ளேயே காட்டும்.
