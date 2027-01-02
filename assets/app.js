@@ -348,7 +348,10 @@
       db.settings.couponSeq = seq;
       const code = formatCouponCode(seq);
       db.customers.push({ id: crypto.randomUUID(), ...v, couponCode: code, couponBalance: 0 });
-      if (await save()) toast('வாடிக்கையாளர் சேமிக்கப்பட்டார் (' + code + ')');
+      if (await save()) {
+        renderBillSelectors();
+        toast('வாடிக்கையாளர் சேமிக்கப்பட்டார் (' + code + ')');
+      }
     });
   }
 
@@ -1581,7 +1584,7 @@
         return;
       } catch (_) {}
     }
-    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v15 (Auto-update enabled)';
+    $('appVersionText').textContent = 'தற்போதைய பதிப்பு: Web/PWA v19 (Auto-update enabled)';
   }
   updateVersionLabel();
 
