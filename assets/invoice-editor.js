@@ -245,6 +245,7 @@
           '<div style="width:' + (isThermal ? '100%' : '260px') + ';margin-left:auto;font-size:' + baseFont + 'px">' +
           line('Subtotal', money(inv.subtotal), false) +
           (tpl.show.discount && inv.discount > 0 ? line('Discount', '-' + money(inv.discount), false) : '') +
+          (inv.couponRedeemed > 0 ? line('Coupon (' + esc(inv.couponCode || '') + ')', '-' + money(inv.couponRedeemed), false) : '') +
           (tpl.show.gstBreakdown && inv.gstRate > 0
             ? line('CGST (' + (inv.gstRate / 2) + '%)', money(gstHalf), false) +
               line('SGST (' + (inv.gstRate / 2) + '%)', money(round2(inv.taxAmount - gstHalf)), false)
@@ -252,6 +253,11 @@
           '<div style="display:flex;justify-content:space-between;margin-top:6px;padding:7px 10px;background:' + accent + ';color:#fff;border-radius:7px;font-weight:800;font-size:' + (baseFont + 2) + 'px"><span>Grand Total</span><span>' + money(inv.total) + '</span></div>' +
           (inv.status !== 'quotation' && (inv.payment === 'Credit / Udhaar' || due > 0)
             ? '<div style="margin-top:4px">' + line('Paid', money(inv.paidAmount), false) + line('Balance Due', money(due), true) + '</div>'
+            : '') +
+          (inv.couponCode
+            ? '<div style="margin-top:6px;padding:5px 8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;font-size:' + (baseFont - 2) + 'px;color:#065f46"><b>🎫 ' + esc(inv.couponCode) + '</b>' +
+              (inv.couponEarned > 0 ? ' · Added: +' + money(inv.couponEarned) : '') +
+              (customerObj ? ' · Wallet: ' + money(customerObj.couponBalance || 0) : '') + '</div>'
             : '') +
           '</div></div>';
       },

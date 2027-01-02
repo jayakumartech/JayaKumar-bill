@@ -55,6 +55,12 @@
         !['a4', 'a5', 'thermal80', 'thermal58'].includes(value.settings.printFormat)) {
       throw new Error('Stored workspace has invalid print format.');
     }
+    if (value.settings.couponPercent !== undefined && !isNonNegativeNumber(value.settings.couponPercent)) {
+      throw new Error('Stored workspace has invalid coupon percent.');
+    }
+    if (value.settings.couponSeq !== undefined && (!Number.isInteger(value.settings.couponSeq) || value.settings.couponSeq < 0)) {
+      throw new Error('Stored workspace has invalid coupon sequence.');
+    }
     if (value.settings.invoiceTemplate !== undefined && !isPlainObject(value.settings.invoiceTemplate)) {
       throw new Error('Stored workspace has invalid invoice template.');
     }
@@ -93,7 +99,9 @@
           typeof customer.name !== 'string' || !customer.name.trim() ||
           (customer.nameTa !== undefined && typeof customer.nameTa !== 'string') ||
           (customer.phone !== undefined && typeof customer.phone !== 'string') ||
-          (customer.address !== undefined && typeof customer.address !== 'string')) {
+          (customer.address !== undefined && typeof customer.address !== 'string') ||
+          (customer.couponCode !== undefined && typeof customer.couponCode !== 'string') ||
+          (customer.couponBalance !== undefined && !isNonNegativeNumber(customer.couponBalance))) {
         throw new Error('Stored workspace contains an invalid customers record.');
       }
     }
@@ -162,7 +170,10 @@
           (invoice.taxAmount !== undefined && !isNonNegativeNumber(invoice.taxAmount)) ||
           (invoice.paidAmount !== undefined && !isNonNegativeNumber(invoice.paidAmount)) ||
           (invoice.status !== undefined && !['active', 'cancelled', 'quotation'].includes(invoice.status)) ||
-          (invoice.cancelReason !== undefined && typeof invoice.cancelReason !== 'string')) {
+          (invoice.cancelReason !== undefined && typeof invoice.cancelReason !== 'string') ||
+          (invoice.couponCode !== undefined && typeof invoice.couponCode !== 'string') ||
+          (invoice.couponRedeemed !== undefined && !isNonNegativeNumber(invoice.couponRedeemed)) ||
+          (invoice.couponEarned !== undefined && !isNonNegativeNumber(invoice.couponEarned))) {
         throw new Error('Stored workspace contains an invalid invoices record.');
       }
       for (const item of invoice.items) {

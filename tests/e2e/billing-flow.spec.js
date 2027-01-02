@@ -231,3 +231,60 @@ test('quotation saves without reducing stock and converts to invoice', async ({ 
   await page.locator('#nav [data-page="stock"]').click();
   await expect(page.locator('#stockTable')).toContainText('4');
 });
+
+test('invoice editor renders and CP-01 coupon earn/redeem + WhatsApp share work', async ({ page }) => {
+  await page.goto('/');
+
+  // 1. Invoice Editor must never render blank
+  await page.locator('#nav [data-page="invoice-editor"]').click();
+  await expect(page.locator('#invEdOrder')).toBeVisible();
+  await expect(page.locator('#invEdPreview')).toBeVisible();
+  await expect(page.locator('#invEdSave')).toBeVisible();
+  await expect(page.locator('#invEdReset')).toBeVisible();
+
+  // 2. Configure 10% Apollo-style coupon cashback
+  await page.locator('#nav [data-page="settings"]').click();
+  await page.locator('#couponPercent').fill('10');
+  await page.locator('#saveSettingsBtn').click();
+
+  // 3. Add customer -> gets CP-01 automatically
+  await page.locator('#nav [data-page="customers"]').click();
+  await page.locator('#addCustomerBtn').click();
+  await page.locator('#f_name').fill('Surya');
+  await page.locator('#f_phone').fill('9876543210');
+  await page.locator('#dialogSave').click();
+  await expect(page.locator('#customersTable')).toContainText('CP-01');
+
+  // 4. Add product and make first bill -> earns ₹100 coupon
+  await page.locator('#nav [data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Cooker');
+  await page.locator('#f_price').fill('1000');
+  await page.locator('#f_qty').fill('5');
+  await page.locator('#dialogSave').click();
+
+  await page.locator('#nav [data-page="billing"]').click();
+  await page.locator('#billCustomerSearch').fill('9876543210');
+  await expect(page.locator('#couponCardBox')).toBeVisible();
+  await expect(page.locator('#couponCardCode')).toContainText('CP-01');
+  const prodVal = await page.locator('#billProduct option').filter({ hasText: 'Cooker' }).getAttribute('value');
+  await page.locator('#billProduct').selectOption(prodVal);
+  await page.locator('#billQty').fill('1');
+  await page.locator('#addLineBtn').click();
+  await page.locator('#saveBillBtn').click();
+
+  await expect(page.locator('#invoiceHistory')).toContainText('CP-01');
+  await expect(page.locator('#invoiceHistory [data-wa]').first()).toBeVisible();
+
+  // 5. Next bill: wallet has ₹100; redeeming locks manual discount input
+  await page.locator('#billCustomerSearch').fill('CP-01');
+  await page.locator('#billProduct').selectOption(prodVal);
+  await page.locator('#billQty').fill('1');
+  await page.locator('#addLineBtn').click();
+  await expect(page.locator('#couponCardBal')).toContainText('₹100.00');
+  await page.locator('#couponRedeemChk').check();
+  await expect(page.locator('#billDiscount')).toBeDisabled();
+  await expect(page.locator('#billDiscount')).toHaveValue('0');
+  await expect(page.locator('#billGrand')).toContainText('₹900.00');
+});
+

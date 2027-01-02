@@ -222,11 +222,11 @@
         <button class="primary" id="addCustomerBtn">＋ வாடிக்கையாளர் சேர்க்க</button>
       </div>
       <div class="toolbar">
-        <input id="customerSearch" placeholder="பெயர் / தமிழ் / மொபைல் தேடவும்">
+        <input id="customerSearch" placeholder="பெயர் / தமிழ் / போன் எண் / CP-01 தேடவும்">
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>பெயர்</th><th>மொபைல்</th><th>முகவரி</th><th>கடன் பாக்கி</th><th>செயல்கள்</th></tr></thead>
+          <thead><tr><th>பெயர்</th><th>மொபைல்</th><th>கூப்பன் / Wallet</th><th>கடன் பாக்கி</th><th>செயல்கள்</th></tr></thead>
           <tbody id="customersTable"></tbody>
         </table>
       </div>
@@ -320,9 +320,9 @@
       <div class="bill-layout">
         <div class="panel">
           <div class="form-block">
-            <label for="billCustomerSearch">வாடிக்கையாளர் (Tamil / English தேடல்)</label>
+            <label for="billCustomerSearch">வாடிக்கையாளர் (பெயர் / போன் எண் / CP-01)</label>
             <div class="dual-control">
-              <input id="billCustomerSearch" placeholder="பெயர் / தமிழ் / மொபைல்" autocomplete="off">
+              <input id="billCustomerSearch" placeholder="போன் எண் / CP-01 / பெயர்" autocomplete="off">
               <select id="billCustomer"><option value="">Walk-in customer</option></select>
             </div>
           </div>
@@ -349,6 +349,17 @@
 
         <div class="panel bill-summary">
           <h3>பில் சுருக்கம்</h3>
+          <div id="couponCardBox" class="security-box" style="margin-bottom:10px;padding:10px 12px" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <strong id="couponCardCode" style="font-size:13px">CP-01</strong>
+              <span class="badge" id="couponCardBal">Balance: ₹0.00</span>
+            </div>
+            <label id="couponRedeemWrap" style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;font-size:12.5px;cursor:pointer" hidden>
+              <input type="checkbox" id="couponRedeemChk" style="width:auto;margin:0">
+              <span>கூப்பன் தொகையை கழிக்க (<strong id="couponRedeemAmt">₹0.00</strong>)</span>
+            </label>
+            <small id="couponEarnPreview" class="hint" style="display:block;margin-top:4px"></small>
+          </div>
           <div class="summary-row"><span>Subtotal</span><strong id="billSubtotal">₹0.00</strong></div>
           <div class="summary-row"><span>Discount (₹)</span><input id="billDiscount" type="number" min="0" step="0.01" value="0"></div>
           <div class="summary-row">
@@ -468,6 +479,8 @@
           <input id="storeGstin" maxlength="15" placeholder="33ABCDE1234F1Z5">
           <label for="storeAddress">முகவரி</label>
           <textarea id="storeAddress" rows="3" placeholder="கடை முகவரி"></textarea>
+          <label for="couponPercent">கூப்பன் / Cashback % (Apollo-style, 0 = Off)</label>
+          <input id="couponPercent" type="number" min="0" max="50" step="0.5" value="0" placeholder="உம்: 2 அல்லது 5">
           <label for="printFormat">Print layout</label>
           <select id="printFormat">
             <option value="a4">A4 Invoice</option>
@@ -520,6 +533,17 @@
           <p class="hint">அழித்த தரவை மீட்டெடுக்க முடியாது. முதலில் Backup எடுக்கவும்.</p>
         </div>
       </div>
+    </section>
+
+    <!-- INVOICE EDITOR -->
+    <section class="page" id="page-invoice-editor">
+      <div class="section-head">
+        <div>
+          <h2>Invoice Editor (Drag & Drop)</h2>
+          <p>பில் பிரிவுகளை இழுத்து வரிசைப்படுத்தி, நிறம், வங்கி/UPI, Logo, A4/A5/Thermal வடிவமைப்பு அனைத்தையும் முழுமையாக எடிட் செய்யலாம்.</p>
+        </div>
+      </div>
+      <div id="invoiceEditorRoot"></div>
     </section>
   </main>
 
