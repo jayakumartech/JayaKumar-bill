@@ -264,13 +264,25 @@
 
       bank: () => {
         if (!tpl.bankName && !tpl.bankAccount && !tpl.bankIfsc && !tpl.upiId) return '';
-        return '<div style="padding:8px 10px;border:1px dashed #94a3b8;border-radius:8px;margin-bottom:10px;font-size:' + (baseFont - 1) + 'px;background:#f8fafc">' +
+        const payAmt = (inv.status !== 'quotation' && due > 0) ? due : Number(inv.total || 0);
+        const upiUri = (tpl.upiId && global.JKQR)
+          ? global.JKQR.buildUpiUri(tpl.upiId, s.name || 'Shop', payAmt, inv.number)
+          : '';
+        const qrHtml = upiUri
+          ? '<div style="text-align:center;flex-shrink:0">' +
+            global.JKQR.qrSvg(upiUri, isThermal ? 96 : 108) +
+            '<div style="font-size:' + (baseFont - 3) + 'px;font-weight:700;color:' + accent + ';margin-top:3px">Scan to Pay ' + money(payAmt) + '</div>' +
+            '</div>'
+          : '';
+        return '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;border:1px dashed #94a3b8;border-radius:8px;margin-bottom:10px;font-size:' + (baseFont - 1) + 'px;background:#f8fafc;color:#0f172a">' +
+          '<div style="flex:1;min-width:150px">' +
           '<div style="font-weight:700;color:' + accent + ';margin-bottom:3px">Bank / UPI Payment Details</div>' +
           (tpl.bankName ? '<div><b>Bank:</b> ' + esc(tpl.bankName) + (tpl.bankBranch ? ' (' + esc(tpl.bankBranch) + ')' : '') + '</div>' : '') +
           (tpl.bankAccount ? '<div><b>A/C No:</b> ' + esc(tpl.bankAccount) + '</div>' : '') +
           (tpl.bankIfsc ? '<div><b>IFSC:</b> ' + esc(tpl.bankIfsc) + '</div>' : '') +
           (tpl.upiId ? '<div><b>UPI ID:</b> <span style="font-weight:700">' + esc(tpl.upiId) + '</span></div>' : '') +
-          '</div>';
+          (upiUri ? '<div style="font-size:' + (baseFont - 3) + 'px;color:#475569;margin-top:2px">GPay / PhonePe / Paytm — ' + money(payAmt) + ' தானாக நிரம்பும்</div>' : '') +
+          '</div>' + qrHtml + '</div>';
       },
 
       notes: () => {
@@ -419,7 +431,11 @@
         '<label class="ed-chk"><input type="checkbox" data-show="' + key + '"' + (tpl.show[key] ? ' checked' : '') + '> ' + esc(label) + '</label>';
 
       container.innerHTML =
-        '<div class="inv-ed-grid">' +
+        '<div class="ed-mobile-tabs" id="invEdTabs">' +
+          '<button type="button" class="ed-tab active" data-edtab="edit">✏️ எடிட் (Edit)</button>' +
+          '<button type="button" class="ed-tab" data-edtab="preview">👁️ Live Preview</button>' +
+        '</div>' +
+        '<div class="inv-ed-grid" data-view="edit">' +
           '<div class="inv-ed-controls">' +
             '<div class="ed-card">' +
               '<h4>1. பிரிவுகளை இழுத்து வரிசைப்படுத்து (Drag & Drop)</h4>' +
@@ -516,9 +532,24 @@
       renderOrderList();
       syncPreview();
 
+      const gridEl = container.querySelector('.inv-ed-grid');
+      container.querySelectorAll('[data-edtab]').forEach(tab => {
+        tab.onclick = () => {
+          const mode = tab.dataset.edtab;
+          if (gridEl) gridEl.setAttribute('data-view', mode);
+          container.querySelectorAll('[data-edtab]').forEach(t => t.classList.toggle('active', t === tab));
+          if (mode === 'preview') syncPreview();
+        };
+      });
+
       container.querySelectorAll('[data-prop]').forEach(el => {
         const handler = () => {
           tpl[el.dataset.prop] = el.value;
+          if (el.dataset.prop === 'upiId' && el.value.trim() && !tpl.sections.bank) {
+            tpl.sections.bank = true;
+            const bChk = container.querySelector('[data-sec-chk="bank"]');
+            if (bChk) bChk.checked = true;
+          }
           const badge = container.querySelector('.inv-ed-preview-head .badge');
           if (badge && el.dataset.prop === 'paperSize') badge.textContent = el.value.toUpperCase();
           syncPreview();

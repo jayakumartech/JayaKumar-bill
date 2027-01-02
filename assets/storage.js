@@ -61,6 +61,9 @@
     if (value.settings.couponSeq !== undefined && (!Number.isInteger(value.settings.couponSeq) || value.settings.couponSeq < 0)) {
       throw new Error('Stored workspace has invalid coupon sequence.');
     }
+    if (value.settings.waTemplate !== undefined && typeof value.settings.waTemplate !== 'string') {
+      throw new Error('Stored workspace has invalid WhatsApp template.');
+    }
     if (value.settings.invoiceTemplate !== undefined && !isPlainObject(value.settings.invoiceTemplate)) {
       throw new Error('Stored workspace has invalid invoice template.');
     }

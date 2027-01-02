@@ -880,19 +880,76 @@
     };
   }
 
-  function shareInvoiceWhatsApp(inv) {
-    if (!inv) return;
-    const cust = db.customers.find(c => c.id === inv.customerId || c.name === inv.customer) || null;
-    const phoneRaw = cust && cust.phone ? String(cust.phone).replace(/\D/g, '') : '';
-    const phoneIntl = phoneRaw.length === 10 ? '91' + phoneRaw : phoneRaw;
+  function formatWhatsAppMessage(inv, cust, tplKey) {
+    const store = db.settings.name || 'JayaKumar Bill';
     const due = invoiceDue(inv);
-    const linesTxt = (inv.items || []).map(x =>
-      '• ' + x.name + ' x' + x.qty + ' = ' + money(x.price * x.qty)
-    ).join('\n');
+    const items = inv.items || [];
+    const linesTxt = items.map(x => '• ' + x.name + ' x' + x.qty + ' = ' + money(x.price * x.qty)).join('\n');
+    const code = (inv.couponCode || (cust && cust.couponCode) || '');
+    const wallet = cust ? Number(cust.couponBalance || 0) : 0;
+    const upiId = db.settings.invoiceTemplate && db.settings.invoiceTemplate.upiId ? db.settings.invoiceTemplate.upiId.trim() : '';
+    const payAmt = (inv.status !== 'quotation' && due > 0) ? due : Number(inv.total || 0);
+    const dateStr = new Date(inv.date).toLocaleDateString('en-IN');
+
+    if (tplKey === 'short') {
+      return [
+        '*' + store + '* | ' + inv.number + ' (' + dateStr + ')',
+        'Customer: ' + inv.customer,
+        'Total: *' + money(inv.total) + '*' + (due > 0 ? ' | Due: *' + money(due) + '*' : ' (Paid)'),
+        code ? '🎫 ' + code + ' | Wallet: ' + money(wallet) : '',
+        'நன்றி! 🙏'
+      ].filter(Boolean).join('\n');
+    }
+
+    if (tplKey === 'tamil') {
+      return [
+        'வணக்கம் ' + inv.customer + ' 🙏',
+        '*' + store + '* கடையில் பொருட்கள் வாங்கியதற்கு மிக்க நன்றி!',
+        'பில் எண்: *' + inv.number + '* (' + dateStr + ')',
+        '-------------------',
+        linesTxt,
+        '-------------------',
+        'மொத்த தொகை: *' + money(inv.total) + '*',
+        due > 0 ? 'செலுத்த வேண்டிய பாக்கி: *' + money(due) + '*' : 'நிலை: முழுமையாகச் செலுத்தப்பட்டது ✓',
+        code ? '🎫 உங்கள் கார்டு: *' + code + '* | அடுத்தமுறை Wallet: *' + money(wallet) + '*' : '',
+        upiId && payAmt > 0 ? 'UPI: ' + upiId + ' (' + money(payAmt) + ')' : '',
+        '\nமீண்டும் வருக! 😊'
+      ].filter(Boolean).join('\n');
+    }
+
+    if (tplKey === 'reminder') {
+      const remAmt = due > 0 ? due : inv.total;
+      return [
+        'அன்பார்ந்த ' + inv.customer + ' அவர்களுக்கு வணக்கம் 🙏',
+        '*' + store + '* — பில் பாக்கி நினைவூட்டல் (Payment Reminder)',
+        'பில் எண்: ' + inv.number + ' (' + dateStr + ')',
+        'மொத்த பில்: ' + money(inv.total),
+        'செலுத்தியது: ' + money(inv.paidAmount || 0),
+        '*பாக்கி தொகை: ' + money(remAmt) + '*',
+        upiId ? 'UPI மூலம் செலுத்த: *' + upiId + '* (' + money(remAmt) + ')' : '',
+        '\nவிரைவில் செலுத்தும்படி அன்புடன் கேட்டுக்கொள்கிறோம். நன்றி!'
+      ].filter(Boolean).join('\n');
+    }
+
+    if (tplKey === 'coupon') {
+      return [
+        '🎉 *' + store + ' — Membership Rewards!*',
+        'வணக்கம் ' + inv.customer + ',',
+        'பில் ' + inv.number + ' — மொத்தம்: *' + money(inv.total) + '*',
+        inv.couponRedeemed > 0 ? '✅ இன்று பயன்படுத்திய கூப்பன்: *-' + money(inv.couponRedeemed) + '*' : '',
+        code ? '🎫 *Card No:* ' + code : '',
+        inv.couponEarned > 0 ? '💰 *இன்று கூப்பனில் சேர்ந்தது:* +' + money(inv.couponEarned) : '',
+        code ? '👉 *அடுத்தமுறை கழிக்கக்கூடிய Wallet இருப்பு:* ' + money(wallet) : '',
+        '(குறிப்பு: கூப்பன் கழிக்கும்போது கூடுதல் தள்ளுபடி பொருந்தாது.)',
+        '\nநன்றி! மீண்டும் வருக 🙏'
+      ].filter(Boolean).join('\n');
+    }
+
+    // Default: standard bilingual
     const msgParts = [
-      '*' + (db.settings.name || 'JayaKumar Bill') + '*',
+      '*' + store + '*',
       (inv.status === 'quotation' ? 'Quotation' : 'Invoice') + ': ' + inv.number,
-      'Date: ' + new Date(inv.date).toLocaleDateString('en-IN'),
+      'Date: ' + dateStr,
       'Customer: ' + inv.customer,
       '-------------------',
       linesTxt,
@@ -900,21 +957,45 @@
       'Subtotal: ' + money(inv.subtotal)
     ];
     if (inv.discount > 0) msgParts.push('Discount: -' + money(inv.discount));
-    if (inv.couponRedeemed > 0) msgParts.push('Coupon Used (' + (inv.couponCode || '') + '): -' + money(inv.couponRedeemed));
+    if (inv.couponRedeemed > 0) msgParts.push('Coupon Used (' + code + '): -' + money(inv.couponRedeemed));
     if (inv.gstRate > 0) msgParts.push('GST (' + inv.gstRate + '%): ' + money(inv.taxAmount));
     msgParts.push('*Grand Total: ' + money(inv.total) + '*');
     if (inv.status !== 'quotation') {
       msgParts.push('Payment: ' + inv.payment + (due > 0 ? ' (Balance Due: ' + money(due) + ')' : ' (Paid)'));
     }
-    if (cust && (inv.couponCode || cust.couponCode)) {
-      const code = inv.couponCode || cust.couponCode;
+    if (upiId && payAmt > 0 && due > 0) msgParts.push('UPI Pay: ' + upiId + ' (' + money(payAmt) + ')');
+    if (code) {
       msgParts.push('-------------------');
       msgParts.push('🎫 *Membership Card:* ' + code);
       if (inv.couponEarned > 0) msgParts.push('இன்று கூப்பனில் சேர்ந்தது: *+' + money(inv.couponEarned) + '*');
-      msgParts.push('அடுத்த முறை பயன்படுத்த Wallet இருப்பு: *' + money(cust.couponBalance || 0) + '*');
+      msgParts.push('அடுத்த முறை பயன்படுத்த Wallet இருப்பு: *' + money(wallet) + '*');
     }
     msgParts.push('\nநன்றி! மீண்டும் வருக 🙏');
-    const url = 'https://wa.me/' + (phoneIntl || '') + '?text=' + encodeURIComponent(msgParts.join('\n'));
+    return msgParts.join('\n');
+  }
+
+  function renderWaPreview() {
+    const el = $('waTemplatePreview');
+    if (!el) return;
+    const key = $('waTemplate') ? $('waTemplate').value : (db.settings.waTemplate || 'standard');
+    const sampleInv = {
+      number: 'JB-0042', date: new Date().toISOString(), customer: 'Surya',
+      items: [{ name: 'Steel Cooker 5L', qty: 1, price: 1000 }],
+      subtotal: 1000, discount: 0, couponCode: 'CP-01', couponRedeemed: 0, couponEarned: 50,
+      gstRate: 0, taxAmount: 0, total: 1000, payment: 'UPI', paidAmount: 1000, status: 'active'
+    };
+    el.textContent = formatWhatsAppMessage(sampleInv, { couponCode: 'CP-01', couponBalance: 50 }, key);
+  }
+  if ($('waTemplate')) $('waTemplate').onchange = renderWaPreview;
+
+  function shareInvoiceWhatsApp(inv) {
+    if (!inv) return;
+    const cust = db.customers.find(c => c.id === inv.customerId || c.name === inv.customer) || null;
+    const phoneRaw = cust && cust.phone ? String(cust.phone).replace(/\D/g, '') : '';
+    const phoneIntl = phoneRaw.length === 10 ? '91' + phoneRaw : phoneRaw;
+    const tplKey = db.settings.waTemplate || 'standard';
+    const text = formatWhatsAppMessage(inv, cust, tplKey);
+    const url = 'https://wa.me/' + (phoneIntl || '') + '?text=' + encodeURIComponent(text);
     window.open(url, '_blank', 'noopener');
   }
 
@@ -1023,6 +1104,8 @@
     $('storeGstin').value = db.settings.gstin || '';
     $('storeAddress').value = db.settings.address;
     if ($('couponPercent')) $('couponPercent').value = Number(db.settings.couponPercent || 0);
+    if ($('waTemplate')) $('waTemplate').value = db.settings.waTemplate || 'standard';
+    renderWaPreview();
     $('printFormat').value = db.settings.printFormat || 'a4';
     const pinLocked = Boolean(db.security && db.security.lockEnabled);
     const bioLocked = Boolean(db.security && db.security.bioEnabled && db.security.bioCredentialId);
@@ -1062,6 +1145,7 @@
       gstin: $('storeGstin').value.trim().toUpperCase(),
       address: $('storeAddress').value.trim(),
       couponPercent,
+      waTemplate: $('waTemplate') ? $('waTemplate').value : (db.settings.waTemplate || 'standard'),
       printFormat: $('printFormat').value
     };
     if (await save()) toast('அமைப்புகள் சேமிக்கப்பட்டன');

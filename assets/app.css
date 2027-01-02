@@ -1435,3 +1435,122 @@ button:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* =====================================================================
+   FULL RESPONSIVE AUDIT FIXES (MOBILE 360px+ <-> TABLET <-> DESKTOP)
+   ===================================================================== */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.app-shell, .main, .page, .panel, .panel-grid, .bill-layout, .stats, .table-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+img, canvas { max-width: 100%; }
+
+/* Smooth touch-scroll for wide data tables without breaking viewport width */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile Invoice Editor Tabs (desktop shows side-by-side split pane) */
+.ed-mobile-tabs {
+  display: none;
+  gap: 8px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 5px;
+}
+.ed-tab {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.ed-tab.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+}
+
+@media (max-width: 1080px) {
+  .ed-mobile-tabs { display: flex; }
+  .inv-ed-grid[data-view="edit"] .inv-ed-preview-wrap { display: none; }
+  .inv-ed-grid[data-view="preview"] .inv-ed-controls { display: none; }
+  .inv-ed-grid { grid-template-columns: 1fr; }
+}
+
+/* WhatsApp template live preview box */
+.wa-preview {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: 'Inter', 'Noto Sans Tamil', sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+/* Invoice history & summary rows wrap cleanly on narrow phones */
+.summary-row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.summary-row > span:first-child {
+  min-width: 0;
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
+.summary-row > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Prevent toolbar / bill inputs from pushing past container edge */
+@media (max-width: 820px) {
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar input { min-width: 0 !important; max-width: none !important; width: 100%; }
+  .topbar h1 {
+    font-size: clamp(14.5px, 4.2vw, 17px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-left { min-width: 0; flex: 1; }
+  .top-actions { flex-shrink: 0; gap: 5px; }
+  .bill-summary .summary-row { flex-wrap: nowrap; }
+  .bill-summary input, #billGst { max-width: 135px; }
+  .rep-bars { gap: 4px; height: 135px; }
+  .rep-bar-val { font-size: 8px; letter-spacing: -0.3px; }
+  .rep-bar-lbl { font-size: 8.5px; }
+  .report-filters { gap: 6px; }
+  .filter-pill { padding: 6px 11px; font-size: 11.5px; }
+  .section-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .table-action { padding: 6px 9px; font-size: 11.5px; min-height: 32px; }
+  #page-invoice-editor .ed-card { padding: 12px; }
+}
+
+@media (max-width: 400px) {
+  .mobile-logo { display: none; }
+  .welcome .cta-lg { font-size: 13.5px !important; padding: 11px 14px !important; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { padding: 11px 10px; }
+  .stat strong { font-size: 16.5px; }
+}

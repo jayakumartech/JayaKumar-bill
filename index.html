@@ -481,6 +481,15 @@
           <textarea id="storeAddress" rows="3" placeholder="கடை முகவரி"></textarea>
           <label for="couponPercent">கூப்பன் / Cashback % (Apollo-style, 0 = Off)</label>
           <input id="couponPercent" type="number" min="0" max="50" step="0.5" value="0" placeholder="உம்: 2 அல்லது 5">
+          <label for="waTemplate">WhatsApp Message Template (5 வடிவங்கள்)</label>
+          <select id="waTemplate">
+            <option value="standard">1. Full Bilingual Bill (Tamil + English)</option>
+            <option value="short">2. Compact Short Bill</option>
+            <option value="tamil">3. Pure Tamil Friendly Bill</option>
+            <option value="reminder">4. Payment Due / பாக்கி நினைவூட்டல்</option>
+            <option value="coupon">5. Membership Coupon / Cashback Focus</option>
+          </select>
+          <pre id="waTemplatePreview" class="wa-preview"></pre>
           <label for="printFormat">Print layout</label>
           <select id="printFormat">
             <option value="a4">A4 Invoice</option>
@@ -608,6 +617,7 @@
 <script src="assets/crypto.js"></script>
 <script src="assets/gdrive.js"></script>
 <script src="assets/search.js"></script>
+<script src="assets/qr.js"></script>
 <script src="assets/invoice-editor.js"></script>
 <script src="assets/reports.js"></script>
 <script src="assets/storage.js"></script>
