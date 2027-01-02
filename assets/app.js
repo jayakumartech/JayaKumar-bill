@@ -658,6 +658,95 @@
     ).join('') || '<tr><td colspan="5" class="empty">பொருட்கள் இல்லை.</td></tr>';
   }
 
+  function syncInlineCustomerFields() {
+    if (!$('billCustName')) return;
+    const cust = selectedCustomer();
+    if (cust) {
+      $('billCustName').value = cust.name || '';
+      $('billCustPhone').value = cust.phone || '';
+      $('billCustAddress').value = cust.address || '';
+      if ($('billMemberWrap')) $('billMemberWrap').hidden = Boolean(cust.couponCode);
+      if ($('billCustHint')) {
+        $('billCustHint').textContent = cust.couponCode
+          ? 'Membership Card: ' + cust.couponCode + ' · போன்/முகவரி மாற்றினால் தானாக அப்டேட் ஆகும்.'
+          : 'போன்/முகவரி மாற்றினால் கஸ்டமர் விவரம் தானாக அப்டேட் ஆகும்.';
+      }
+    } else {
+      if ($('billMemberWrap')) $('billMemberWrap').hidden = false;
+      if ($('billCustHint')) {
+        $('billCustHint').textContent = 'பெயர் / போன் எண் கொடுத்தால் கஸ்டமர் விவரம் தானாகவே சேமிக்கப்படும் / அப்டேட் ஆகும்.';
+      }
+    }
+  }
+
+  function clearInlineCustomerFields() {
+    if ($('billCustName')) $('billCustName').value = '';
+    if ($('billCustPhone')) $('billCustPhone').value = '';
+    if ($('billCustAddress')) $('billCustAddress').value = '';
+    if ($('billCustMember')) $('billCustMember').checked = false;
+    if ($('billCustomerSearch')) $('billCustomerSearch').value = '';
+  }
+
+  function resolveBillingCustomer(assignCouponIfRequested) {
+    const existing = selectedCustomer();
+    const nameRaw = $('billCustName') ? $('billCustName').value.trim() : '';
+    const phoneRaw = $('billCustPhone') ? $('billCustPhone').value.trim() : '';
+    const addrRaw = $('billCustAddress') ? $('billCustAddress').value.trim() : '';
+    const wantMember = Boolean($('billCustMember') && $('billCustMember').checked);
+
+    if (existing) {
+      if (nameRaw) existing.name = nameRaw;
+      if ($('billCustPhone')) existing.phone = phoneRaw;
+      if ($('billCustAddress')) existing.address = addrRaw;
+      if (assignCouponIfRequested && wantMember && !existing.couponCode) {
+        const seq = nextCouponSeq();
+        db.settings.couponSeq = seq;
+        existing.couponCode = formatCouponCode(seq);
+        if (typeof existing.couponBalance !== 'number') existing.couponBalance = 0;
+      }
+      return existing;
+    }
+
+    if (!nameRaw && !phoneRaw) return null;
+
+    // Match existing customer by exact phone number to prevent duplicates
+    const phoneDigits = phoneRaw.replace(/\D/g, '');
+    if (phoneDigits.length >= 7) {
+      const matched = db.customers.find(c => String(c.phone || '').replace(/\D/g, '') === phoneDigits);
+      if (matched) {
+        if (nameRaw) matched.name = nameRaw;
+        if (addrRaw) matched.address = addrRaw;
+        if (assignCouponIfRequested && wantMember && !matched.couponCode) {
+          const seq = nextCouponSeq();
+          db.settings.couponSeq = seq;
+          matched.couponCode = formatCouponCode(seq);
+          if (typeof matched.couponBalance !== 'number') matched.couponBalance = 0;
+        }
+        return matched;
+      }
+    }
+
+    // Create brand-new customer automatically from Billing inline fields
+    const finalName = nameRaw || ('Customer ' + phoneRaw);
+    const nameTa = (window.JKSearch && JKSearch.suggestTamilName) ? JKSearch.suggestTamilName(finalName) : '';
+    const newCust = {
+      id: crypto.randomUUID(),
+      name: finalName,
+      nameTa,
+      phone: phoneRaw,
+      address: addrRaw,
+      couponCode: '',
+      couponBalance: 0
+    };
+    if (wantMember) {
+      const seq = nextCouponSeq();
+      db.settings.couponSeq = seq;
+      newCust.couponCode = formatCouponCode(seq);
+    }
+    db.customers.push(newCust);
+    return newCust;
+  }
+
   function renderBillSelectors() {
     ensureCustomerCoupons();
     const prevCust = $('billCustomer').value;
@@ -666,7 +755,7 @@
     const pq = $('billProductSearch') ? $('billProductSearch').value : '';
     const filteredCustomers = db.customers.filter(c => JKSearch.matchesBilingual(c, cq, ['phone', 'couponCode']));
     const filteredProducts = db.products.filter(p => JKSearch.matchesBilingual(p, pq, ['sku', 'hsn']));
-    $('billCustomer').innerHTML = '<option value="">Walk-in customer</option>' +
+    $('billCustomer').innerHTML = '<option value="">+ புதிய / Walk-in கஸ்டமர்</option>' +
       filteredCustomers.map(c => '<option value="' + esc(c.id) + '">' + esc(JKSearch.displayLabel(c)) + (c.couponCode ? ' [' + esc(c.couponCode) + ']' : '') + '</option>').join('');
     if (filteredCustomers.some(c => c.id === prevCust)) $('billCustomer').value = prevCust;
     else if (cq.trim() && filteredCustomers.length === 1) $('billCustomer').value = filteredCustomers[0].id;
@@ -675,14 +764,17 @@
     if (filteredProducts.some(p => p.id === prevProd)) $('billProduct').value = prevProd;
     else if (pq.trim() && filteredProducts.length === 1) $('billProduct').value = filteredProducts[0].id;
     $('invoiceNumberPreview').textContent = 'பில் எண்: ' + formatInvoiceNumber(nextInvoiceSeq());
+    syncInlineCustomerFields();
     renderBillLines();
   }
 
   if ($('billCustomerSearch')) $('billCustomerSearch').oninput = renderBillSelectors;
   if ($('billCustomer')) $('billCustomer').onchange = () => {
     if ($('couponRedeemChk')) $('couponRedeemChk').checked = false;
+    syncInlineCustomerFields();
     renderBillLines();
   };
+  if ($('billCustMember')) $('billCustMember').onchange = renderBillLines;
   if ($('couponRedeemChk')) $('couponRedeemChk').onchange = renderBillLines;
   if ($('billProductSearch')) $('billProductSearch').oninput = renderBillSelectors;
 
@@ -741,7 +833,8 @@
     const taxAmount = round2((taxable * gstRate) / 100);
     const total = round2(taxable + taxAmount);
     const couponPct = Math.max(0, Number(db.settings.couponPercent || 0));
-    const couponEarned = cust && couponPct > 0 && taxable > 0 ? round2((taxable * couponPct) / 100) : 0;
+    const hasMemberCard = Boolean((cust && cust.couponCode) || ($('billCustMember') && $('billCustMember').checked));
+    const couponEarned = hasMemberCard && couponPct > 0 && taxable > 0 ? round2((taxable * couponPct) / 100) : 0;
     return { sub, discRaw, disc, couponRedeemed, couponEarned, couponPct, taxable, gstRate, taxAmount, total, cust, availBal };
   }
 
@@ -802,18 +895,19 @@
     }
     const prevLines = lines.map(x => ({ ...x }));
     const seq = nextInvoiceSeq();
+    const resolvedCust = resolveBillingCustomer(true);
     const inv = {
       id: crypto.randomUUID(),
       number: formatInvoiceNumber(seq),
       date: new Date().toISOString(),
-      customerId: t.cust ? t.cust.id : '',
-      customer: t.cust ? t.cust.name : 'Walk-in customer',
+      customerId: resolvedCust ? resolvedCust.id : '',
+      customer: resolvedCust ? resolvedCust.name : 'Walk-in customer',
       items: prevLines,
       subtotal: t.sub,
       discount: t.disc,
-      couponCode: t.cust ? (t.cust.couponCode || '') : '',
+      couponCode: resolvedCust ? (resolvedCust.couponCode || '') : '',
       couponRedeemed: t.couponRedeemed,
-      couponEarned: t.couponEarned,
+      couponEarned: resolvedCust && resolvedCust.couponCode ? t.couponEarned : 0,
       gstRate: t.gstRate,
       taxAmount: t.taxAmount,
       total: t.total,
@@ -823,8 +917,8 @@
       cancelReason: ''
     };
     for (const l of prevLines) db.products.find(x => x.id === l.productId).qty -= l.qty;
-    if (t.cust) {
-      t.cust.couponBalance = Math.max(0, round2(Number(t.cust.couponBalance || 0) - t.couponRedeemed + t.couponEarned));
+    if (resolvedCust) {
+      resolvedCust.couponBalance = Math.max(0, round2(Number(resolvedCust.couponBalance || 0) - t.couponRedeemed + inv.couponEarned));
     }
     db.invoices.push(inv);
     db.invoiceSeq = seq;
@@ -834,8 +928,10 @@
       $('billDiscount').value = 0;
       $('billDiscount').disabled = false;
       $('billPaidNow').value = 0;
+      $('billCustomer').value = '';
+      clearInlineCustomerFields();
       renderBillSelectors();
-      toast('பில் சேமிக்கப்பட்டது' + (t.couponEarned > 0 ? ' (Coupon +' + money(t.couponEarned) + ')' : ''));
+      toast('பில் சேமிக்கப்பட்டது' + (inv.couponEarned > 0 ? ' (' + inv.couponCode + ' +' + money(inv.couponEarned) + ')' : (inv.couponCode ? ' (' + inv.couponCode + ')' : '')));
       printInvoice(inv);
     } else {
       lines = prevLines;
@@ -850,12 +946,13 @@
       const t = billTotals();
       if (!Number.isFinite(t.discRaw) || t.discRaw < 0) return toast('சரியான Discount கொடுக்கவும்');
       if (t.disc > t.sub) return toast('Discount subtotal-ஐ விட அதிகமாக இருக்கக்கூடாது');
+      const resolvedCust = resolveBillingCustomer(true);
       const quote = {
         id: crypto.randomUUID(),
         number: nextQuoteNumber(),
         date: new Date().toISOString(),
-        customerId: t.cust ? t.cust.id : '',
-        customer: t.cust ? t.cust.name : 'Walk-in customer',
+        customerId: resolvedCust ? resolvedCust.id : '',
+        customer: resolvedCust ? resolvedCust.name : 'Walk-in customer',
         items: lines.map(x => ({ ...x })),
         subtotal: t.sub,
         discount: t.disc,
@@ -873,6 +970,8 @@
         if ($('couponRedeemChk')) $('couponRedeemChk').checked = false;
         $('billDiscount').value = 0;
         $('billDiscount').disabled = false;
+        $('billCustomer').value = '';
+        clearInlineCustomerFields();
         renderBillSelectors();
         toast('Quotation சேமிக்கப்பட்டது (Stock குறையாது)');
         printInvoice(quote);

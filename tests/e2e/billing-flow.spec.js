@@ -288,3 +288,40 @@ test('invoice editor renders and CP-01 coupon earn/redeem + WhatsApp share work'
   await expect(page.locator('#billGrand')).toContainText('₹900.00');
 });
 
+test('billing inline customer entry auto-saves phone, address and CP-01 membership card', async ({ page }) => {
+  await page.goto('/');
+
+  await page.locator('#nav [data-page="settings"]').click();
+  await page.locator('#couponPercent').fill('5');
+  await page.locator('#saveSettingsBtn').click();
+
+  await page.locator('#nav [data-page="products"]').click();
+  await page.locator('#addProductBtn').click();
+  await page.locator('#f_name').fill('Brass Lamp');
+  await page.locator('#f_price').fill('500');
+  await page.locator('#f_qty').fill('10');
+  await page.locator('#dialogSave').click();
+
+  await page.locator('#nav [data-page="billing"]').click();
+  await page.locator('#billCustName').fill('Arun');
+  await page.locator('#billCustPhone').fill('9988776655');
+  await page.locator('#billCustAddress').fill('Salem');
+  await page.locator('#billCustMember').check();
+  const prodVal = await page.locator('#billProduct option').filter({ hasText: 'Brass Lamp' }).getAttribute('value');
+  await page.locator('#billProduct').selectOption(prodVal);
+  await page.locator('#billQty').fill('2');
+  await page.locator('#addLineBtn').click();
+  await page.locator('#saveBillBtn').click();
+
+  await expect(page.locator('#invoiceHistory')).toContainText('Arun');
+  await expect(page.locator('#invoiceHistory')).toContainText('CP-01');
+
+  await page.locator('#nav [data-page="customers"]').click();
+  await expect(page.locator('#customersTable')).toContainText('Arun');
+  await expect(page.locator('#customersTable')).toContainText('9988776655');
+  await expect(page.locator('#customersTable')).toContainText('Salem');
+  await expect(page.locator('#customersTable')).toContainText('CP-01');
+  await expect(page.locator('#customersTable')).toContainText('₹50.00');
+});
+
+
